@@ -149,6 +149,12 @@ try:
                 .filter(i => !['checkbox','radio','file','hidden'].includes(i.type) && i.getAttribute('autocomplete') !== 'off')
                 .map(i => i.id || i.className)"""))
         ck(not leaks, f"no box in the quick editor, in any repeat mode, has autofill on ({sorted(leaks)})")
+        # ...and no suggestion list of our own either: a <datalist> of "usual
+        # lengths" (15, 25, 45...) still dropped down under the length box, and
+        # autocomplete=off does nothing to a datalist.
+        dl = pg.evaluate("""() => ({list: document.getElementById('qDur').getAttribute('list'),
+                                    lists: document.querySelectorAll('datalist').length})""")
+        ck(dl == {"list": None, "lists": 0}, f"the length box has no suggestion list ({dl})")
         pg.goto(BASE + "/edit")
         pg.wait_for_selector("#eventRows .evrow")
         f = pg.evaluate("""() => ({form: document.getElementById('schedForm').getAttribute('autocomplete'),
@@ -156,6 +162,9 @@ try:
               .filter(i => (i.getAttribute('autocomplete') || 'off') !== 'off').map(i => i.className || i.id)})""")
         ck(f["form"] == "off" and not f["rows"],
            f"the editor's form has autocomplete off and no box in it turns it back on ({f})")
+        dl = pg.evaluate("""() => ({lists: document.querySelectorAll('datalist').length,
+            withList: Array.from(document.querySelectorAll('.ev_dur')).filter(i => i.getAttribute('list')).length})""")
+        ck(dl == {"lists": 0, "withList": 0}, f"nor do the length boxes in Edit my schedule ({dl})")
 
         ck(not errs, f"no page errors: {errs}")
         b.close()

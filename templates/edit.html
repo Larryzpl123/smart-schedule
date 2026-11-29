@@ -101,7 +101,6 @@
     <button type="button" id="addProj" style="background:var(--panel2);color:var(--ink);margin-top:.4rem;width:auto;padding:.4rem .8rem;font-size:.78rem">+ Add a project</button>
 
     <label style="margin-top:1rem">My events <span class="hint" style="display:inline;margin:0">(things that aren't classes: a teacher meeting, piano, a club. {{ capnote(caps.events) }})</span></label>
-    <datalist id="durList"></datalist>
     <div id="eventRows"></div>
     <button type="button" id="addEvent" style="background:var(--panel2);color:var(--ink);margin-top:.4rem;width:auto;padding:.4rem .8rem;font-size:.78rem">+ Add an event</button>
 
@@ -463,13 +462,6 @@ const MAX_EVENTS={{ caps.events }}, MAX_HW={{ caps.hw }};
    type one in, so the app refused an event it was perfectly able to show. */
 const TIMES=(()=>{const o=[];for(let m=6*60;m<=23*60;m+=5)
   o.push(String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0"));return o;})();
-const DURS=[10,15,20,25,30,40,45,50,55,60,75,80,90,120,150,180];
-/* Suggestions for the duration box, not a limit on it. */
-addEventListener("DOMContentLoaded",()=>{
-  const dl=document.getElementById("durList");
-  if(dl&&!dl.children.length)DURS.forEach(d=>{
-    const o=document.createElement("option");o.value=String(d);dl.appendChild(o);});
-});
 const EVCOLORS=["gray","pink","cyan","teal","indigo","orange","red","green","blue","yellow","purple"];
 addEventListener("DOMContentLoaded",()=>{
   const f=document.getElementById("f_timefmt");
@@ -639,14 +631,15 @@ function eventRow(line){
   const name=mkInput(ev.name,"What is it?",true);name.className="ev_name";
   const start=mkSel(timeOpts(ev.start),ev.start&&ev.start.padStart(5,"0"),"6.6rem");start.className="ev_start";
   /* A dropdown of round numbers could not express 80 minutes, or 35, or
-     anything else somebody's actual commitment happens to run for. Typed in,
-     with the common lengths still one click away in the datalist. */
+     anything else somebody's actual commitment happens to run for. Typed in.
+     (There was a datalist of common lengths too; it popped up on every focus
+     like autofill and was removed.) */
   const durMin=Math.max(5,toMinutes(ev.end)-toMinutes(ev.start));
   const dur=document.createElement("input");
   /* step 1, not 5: with step 5 a 32-minute event was "invalid", and the
      browser silently refused to submit the whole form -- Save did nothing. */
   dur.type="number";dur.min="5";dur.max="600";dur.step="1";dur.value=String(durMin);
-  dur.className="ev_dur";dur.setAttribute("list","durList");
+  dur.className="ev_dur";
   dur.title="Minutes. Anything from 5 to 600.";
   // three digits plus the spinner arrows: 4.6rem cut the last one off
   dur.style.cssText="font-size:.74rem;padding:.35rem;width:6rem";

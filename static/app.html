@@ -3817,7 +3817,6 @@ const qDlg=document.getElementById("quickDlg"), fullDlg=document.getElementById(
    the one that decides, the other two follow it. */
 const QTIMES=(()=>{const o=[];for(let m=AX_FLOOR;m<=AX_CEIL;m+=5)o.push(fmtHM(m));return o;})();
 function fmtHM(m){return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");}
-const QDURS=[10,15,20,25,30,40,45,50,60,75,90,120];
 const QDOWS=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const QNTHS=[["1","1st"],["2","2nd"],["3","3rd"],["4","4th"],["-1","last"]];
 
@@ -3929,10 +3928,9 @@ function fillQTimes(extra){
 (function fillQuickSelects(){
   const du=document.getElementById("qDur"), co=document.getElementById("qColor");
   fillQTimes();
-  // a datalist of the usual lengths, but any number is allowed
-  const dl=document.createElement("datalist");dl.id="qDurList";
-  QDURS.forEach(d=>{const o=document.createElement("option");o.value=String(d);dl.appendChild(o);});
-  document.body.appendChild(dl); du.setAttribute("list","qDurList");
+  /* No list of "usual lengths" on this box any more: it popped up under the
+     box on every focus (15, 25, 45...) and read as browser autofill that would
+     not go away. Type a number or use the arrows. */
   QCOLORS.forEach(c=>{const o=document.createElement("option");o.value=o.textContent=c;co.appendChild(o);});
   du.value="30";
 })();
