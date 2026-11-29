@@ -583,11 +583,11 @@ html.ssa-booting *,html.ssa-booting *::before,html.ssa-booting *::after{transiti
   <div class="row" id="qTimeRow"><label>Time</label>
     <select id="qStart" style="flex:1"></select>
     <span style="font-size:.72rem;color:var(--ink-dim)">for</span>
-    <input id="qDur" type="number" min="5" max="600" step="1" value="30" style="width:6.6rem">
+    <input id="qDur" type="number" min="5" max="600" step="1" value="30" autocomplete="off" style="width:6.6rem">
     <span style="font-size:.72rem;color:var(--ink-dim)">min</span></div>
   <div class="row" id="qRangeRow" style="display:none"><label>Only between</label>
-    <input type="date" id="qFrom" style="flex:1">
-    <input type="date" id="qTo" style="flex:1"></div>
+    <input type="date" id="qFrom" autocomplete="off" style="flex:1">
+    <input type="date" id="qTo" autocomplete="off" style="flex:1"></div>
   <div class="row" id="qWhenRow" style="display:none"><label>When</label>
     <select id="qWhen" style="flex:1">
       <option value="before">due before class</option>
@@ -599,7 +599,7 @@ html.ssa-booting *,html.ssa-booting *::before,html.ssa-booting *::after{transiti
     <select id="qPer" style="flex:1"></select></div>
   <div class="row" id="qDateRow"><label>Date</label>
     <span id="qDate" style="font-size:.8rem"></span>
-    <input type="date" id="qDateIn" style="flex:1;display:none"></div>
+    <input type="date" id="qDateIn" autocomplete="off" style="flex:1;display:none"></div>
   <div class="row" id="qNoteRow" style="align-items:flex-start"><label>Notes</label>
     <textarea id="qNote" rows="3" maxlength="2000" autocomplete="off" placeholder="Optional: page numbers, what to bring, links&hellip;"
       style="flex:1;resize:vertical;cursor:text;line-height:1.4"></textarea></div>
@@ -3833,7 +3833,7 @@ function qDrawShape(shape){
     mode==="once"?"Date":(mode==="weekly"?"Days":(mode==="everyN"?"Every":"Day"));
   document.getElementById("qRangeRow").style.display=mode==="once"?"none":"";
   if(mode==="once"){
-    const d=document.createElement("input");d.type="date";d.id="qOnDate";
+    const d=document.createElement("input");d.type="date";d.id="qOnDate";d.autocomplete="off";
     d.style.flex="1";d.value=(shape&&shape.date)||"";
     box.appendChild(d);
   } else if(mode==="weekly"){
@@ -3846,12 +3846,12 @@ function qDrawShape(shape){
       lab.appendChild(cb);lab.appendChild(document.createTextNode(n));box.appendChild(lab);
     });
   } else if(mode==="everyN"){
-    const n=document.createElement("input");n.type="number";n.id="qEveryN";
+    const n=document.createElement("input");n.type="number";n.id="qEveryN";n.autocomplete="off";
     n.min="1";n.max="365";n.value=(shape&&shape.n)||"30";
     n.style.width="4.6rem";
     const u=document.createElement("span");u.textContent="days, starting";
     u.style.cssText="font-size:.72rem;color:var(--ink-dim)";
-    const f=document.createElement("input");f.type="date";f.id="qEveryFrom";
+    const f=document.createElement("input");f.type="date";f.id="qEveryFrom";f.autocomplete="off";
     f.style.flex="1";f.value=(shape&&shape.from)||"";
     box.appendChild(n);box.appendChild(u);box.appendChild(f);
   } else if(mode==="dom"){

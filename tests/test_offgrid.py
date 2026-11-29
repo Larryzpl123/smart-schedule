@@ -139,6 +139,16 @@ try:
         # ---------------- no autocomplete dropdowns ----------------
         ac = pg.evaluate("""() => ['qName','qNote','find'].map(id => document.getElementById(id).getAttribute('autocomplete'))""")
         ck(ac == ["off", "off", "off"], f"the quick editor's boxes and search say autocomplete=off ({ac})")
+        # the Time row too: Chrome keeps a history for number boxes ("30", "45"...)
+        # and drops it over the length box. Every repeat mode, so the boxes made
+        # on the fly (every N days, starting...) are covered as well.
+        leaks = set()
+        for mode in pg.evaluate("Array.from(document.querySelectorAll('#qMode option')).map(o => o.value)"):
+            pg.evaluate("m => { const s = document.getElementById('qMode'); s.value = m; s.dispatchEvent(new Event('change')); }", mode)
+            leaks |= set(pg.evaluate("""() => Array.from(document.querySelectorAll('#quickDlg input'))
+                .filter(i => !['checkbox','radio','file','hidden'].includes(i.type) && i.getAttribute('autocomplete') !== 'off')
+                .map(i => i.id || i.className)"""))
+        ck(not leaks, f"no box in the quick editor, in any repeat mode, has autofill on ({sorted(leaks)})")
         pg.goto(BASE + "/edit")
         pg.wait_for_selector("#eventRows .evrow")
         f = pg.evaluate("""() => ({form: document.getElementById('schedForm').getAttribute('autocomplete'),
