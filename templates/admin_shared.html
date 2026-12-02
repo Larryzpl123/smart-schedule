@@ -3,6 +3,37 @@
 {% block cardclass %}wide{% endblock %}
 {% block body %}
 <h1>School-wide schedule.txt</h1>
+{% if updates %}
+<!-- Changes that ship with the code (shared_updates/ in push.zip), so the
+     textarea below never has to be hand-edited for them. See shared_update.py. -->
+<h2 style="font-size:.95rem;margin:.4rem 0 .5rem">Updates that came with the code</h2>
+{% for u in updates %}
+<div id="upd-{{ u.name }}" class="upd upd-{{ u.status }}"
+     style="border:1px solid var(--line);border-radius:8px;padding:.6rem .8rem;margin:0 0 .6rem;{{ 'opacity:.6' if u.status == 'applied' }}">
+  <div style="display:flex;gap:.6rem;align-items:baseline;flex-wrap:wrap">
+    <b style="flex:1;min-width:200px">{{ u.title or u.name }}</b>
+    <span class="upd-status" style="font-size:.72rem;color:var(--{{ 'accent' if u.status == 'ready' else 'bad' if u.status in ('conflict', 'broken') else 'ink-dim' }})">
+      {{ {'ready': 'Ready to apply', 'applied': 'Applied', 'conflict': "Can't apply", 'broken': 'Update file is broken'}[u.status] }}</span>
+  </div>
+  <div style="font-size:.7rem;color:var(--ink-dim)">{{ u.name }}</div>
+  {% if u.reasons %}
+  <ul style="font-size:.75rem;margin:.4rem 0 0 1rem;line-height:1.5">{% for r in u.reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+  <div class="hint" style="margin-top:.3rem">Nothing was changed. Edit the box below by hand, or ask for a new update file.</div>
+  {% endif %}
+  {% if u.status == 'ready' %}
+  <details open style="margin-top:.4rem"><summary style="font-size:.75rem;cursor:pointer">What changes</summary>
+  <pre class="upd-diff" style="font-size:.7rem;line-height:1.45;overflow-x:auto;background:var(--panel2);border-radius:6px;padding:.5rem .6rem;margin:.4rem 0">{% for l in u.diff %}{% if l.startswith('@@') %}<span style="color:var(--ink-dim)">···</span>{% elif l.startswith('+') %}<span style="color:var(--good)">{{ l }}</span>{% elif l.startswith('-') %}<span style="color:var(--bad);text-decoration:line-through">{{ l }}</span>{% else %}<span style="color:var(--ink-dim)">{{ l }}</span>{% endif %}
+{% endfor %}</pre></details>
+  <form method="post" action="{{ url_for('admin_shared_update') }}" style="margin:0">
+    <input type="hidden" name="name" value="{{ u.name }}">
+    <input type="hidden" name="base" value="{{ base }}">
+    <button type="submit" style="width:auto;margin:.2rem 0 0">Apply this update</button>
+  </form>
+  {% endif %}
+</div>
+{% endfor %}
+<h2 style="font-size:.95rem;margin:1rem 0 .5rem">Edit by hand</h2>
+{% endif %}
 <form method="post">
   <textarea name="content" spellcheck="false">{{ content }}</textarea>
   <button type="submit">Save shared schedule</button>

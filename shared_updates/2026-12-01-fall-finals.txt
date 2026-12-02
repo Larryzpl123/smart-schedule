@@ -1,0 +1,31 @@
+# Fall 2026 finals, the school's schedule (Wed 12/16 - Fri 12/18)
+# Patch 60. Replaces last year's @finals lines (12/17-12/19, carried over as
+# placeholders) with the timetable the school published. Upper form (11,12)
+# English Wed afternoon / History Thu morning; lower form (9,10) swapped.
+<<<<<<< replace
+@finals 12.17 | 11,12 | History Assessment - 08:30-10:00
+@finals 12.17 | 9,10 | English Assessment - 08:30-10:00
+@finals 12.17 | ALL | Computer Science Assessment - 11:00-12:30
+@finals 12.17 | ALL | World Language Assessment - 13:30-15:00
+@finals 12.18 | 11,12 | English Assessment - 08:00-10:00
+@finals 12.18 | 9,10 | History Assessment - 08:00-10:00
+@finals 12.18 | ALL | Tech & Design Assessment - 11:00-12:30
+@finals 12.18 | ALL | Math Assessment - 13:00-15:00
+@finals 12.19 | ALL | Science Assessment - 08:30-10:00
+@finals 12.19 | ALL | Art Assessment - 11:00-12:30
+@finals 12.19 | ALL | Conflict / Make-up - 13:30-15:00
+=======
+# Fall 2026 (school's schedule, Dec 2026). Upper form (11,12) English Wed
+# afternoon / History Thu morning; lower form (9,10) the other way round.
+@finals 12.16 | ALL | Science Assessment - 08:30-10:00
+@finals 12.16 | ALL | Tech & Design Assessment - 11:00-12:30
+@finals 12.16 | 11,12 | English Assessment - 13:30-15:00
+@finals 12.16 | 9,10 | History Assessment - 13:30-15:00
+@finals 12.17 | 11,12 | History Assessment - 08:30-10:00
+@finals 12.17 | 9,10 | English Assessment - 08:30-10:00
+@finals 12.17 | ALL | Art Assessment - 11:00-12:30
+@finals 12.17 | ALL | Math Assessment - 13:30-15:00
+@finals 12.18 | ALL | World Language Assessment - 08:30-10:00
+@finals 12.18 | ALL | Computer Science Assessment - 11:00-12:30
+@finals 12.18 | ALL | Conflict / Make-up - 13:30-15:00
+>>>>>>>

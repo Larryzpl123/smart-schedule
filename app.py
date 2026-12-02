@@ -40,6 +40,7 @@ from flask import (Flask, request, redirect, url_for, session, flash,
 from werkzeug.security import generate_password_hash, check_password_hash
 
 import mailer
+import shared_update
 
 # ---------------------------------------------------------------------------
 app = Flask(__name__)
@@ -99,6 +100,7 @@ LEGACY_DB = os.path.join(APP_DIR, "schedule.db")
 
 # Files that live next to app.py and are served read-only to the front-end.
 SHARED_SCHEDULE_FILE = "schedule.txt"
+SHARED_UPDATES_DIR = "shared_updates"   # see shared_update.py
 CALENDAR_DIR = "calendar"
 
 
@@ -1920,6 +1922,7 @@ def admin_home():
     backup_if_stale()
     last_backup, backup_age = newest_backup()
     return render_template("admin_home.html", users=users, total=total,
+                           updates_ready=sum(u["status"] == "ready" for u in shared_updates()),
                            last_backup=os.path.basename(last_backup) if last_backup else None,
                            backup_age=round(backup_age) if backup_age is not None else None,
                            admin_log=admin_recent(12),
@@ -2992,36 +2995,119 @@ def admin_user_delete(uid):
     return redirect(url_for("admin_home"))
 
 
+def _read_shared():
+    if os.path.exists(SHARED_SCHEDULE_FILE):
+        with open(SHARED_SCHEDULE_FILE, encoding="utf-8") as f:
+            return f.read()
+    return ""
+
+
+def save_shared(text):
+    """Check, keep a .bak of the version being replaced, write. -> (errors, warnings).
+
+    The one way schedule.txt gets written from /admin, for the textarea and for
+    the one-click updates alike, so both get the same checks and the same undo."""
+    errors, warnings = check_shared(text)
+    if errors:
+        return errors, warnings
+    # Keep the version being replaced. This one file decides the timetable
+    # for everybody, and "undo" otherwise means retyping it from memory.
+    if os.path.exists(SHARED_SCHEDULE_FILE):
+        try:
+            stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
+            shutil.copy2(SHARED_SCHEDULE_FILE,
+                         f"{SHARED_SCHEDULE_FILE}.{stamp}.bak")
+            _prune(f"{SHARED_SCHEDULE_FILE}.*.bak", keep=10)
+        except Exception as e:
+            print(f"[shared] could not keep a .bak: {e}", flush=True)
+    with open(SHARED_SCHEDULE_FILE, "w", encoding="utf-8") as f:
+        f.write(text)
+    return [], warnings
+
+
+def shared_updates(current=None):
+    """Every file in shared_updates/, planned against the server's schedule.txt.
+
+    Ready ones first, then the rest by name (names start with the date)."""
+    current = _read_shared() if current is None else current
+    try:
+        names = sorted(n for n in os.listdir(SHARED_UPDATES_DIR)
+                       if shared_update.UPDATE_NAME.match(n))
+    except OSError:
+        return []
+    out = []
+    for name in names:
+        try:
+            with open(os.path.join(SHARED_UPDATES_DIR, name), encoding="utf-8") as f:
+                body = f.read()
+        except OSError:
+            continue
+        p = shared_update.plan(body, current)
+        if p["status"] == "ready":
+            # an update that would leave a broken timetable is not "ready"
+            errs, _ = check_shared(p["result"])
+            if errs:
+                p.update(status="conflict", reasons=["the result would not pass the "
+                                                     "schedule.txt check: " + " ".join(errs)])
+        p["name"] = name
+        out.append(p)
+    out.sort(key=lambda u: (u["status"] != "ready", u["name"]))
+    return out
+
+
 @app.route("/admin/shared", methods=["GET", "POST"])
 @admin_required
 def admin_shared():
     if request.method == "POST":
         text = request.form.get("content", "")
-        errors, warnings = check_shared(text)
+        errors, warnings = save_shared(text)
         if errors:
             flash("Not saved. " + " ".join(errors), "error")
             return render_template("admin_shared.html", content=text,
-                                   errors=errors, warnings=warnings)
-        # Keep the version being replaced. This one file decides the timetable
-        # for everybody, and "undo" otherwise means retyping it from memory.
-        if os.path.exists(SHARED_SCHEDULE_FILE):
-            try:
-                stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
-                shutil.copy2(SHARED_SCHEDULE_FILE,
-                             f"{SHARED_SCHEDULE_FILE}.{stamp}.bak")
-                _prune(f"{SHARED_SCHEDULE_FILE}.*.bak", keep=10)
-            except Exception as e:
-                print(f"[shared] could not keep a .bak: {e}", flush=True)
-        with open(SHARED_SCHEDULE_FILE, "w", encoding="utf-8") as f:
-            f.write(text)
+                                   errors=errors, warnings=warnings,
+                                   updates=shared_updates(),
+                                   base=shared_update.fingerprint(_read_shared()))
         flash("Shared schedule saved." + (" " + " ".join(warnings) if warnings else ""),
               "ok")
         return redirect(url_for("admin_shared"))
-    content = ""
-    if os.path.exists(SHARED_SCHEDULE_FILE):
-        with open(SHARED_SCHEDULE_FILE, encoding="utf-8") as f:
-            content = f.read()
-    return render_template("admin_shared.html", content=content)
+    content = _read_shared()
+    return render_template("admin_shared.html", content=content,
+                           updates=shared_updates(content),
+                           base=shared_update.fingerprint(content))
+
+
+@app.route("/admin/shared/update", methods=["POST"])
+@admin_required
+def admin_shared_update():
+    """Apply one file from shared_updates/ -- only if it still matches exactly."""
+    name = request.form.get("name", "")
+    # by listing membership, not by joining the path: "../app.py" is never in it
+    try:
+        listed = set(os.listdir(SHARED_UPDATES_DIR))
+    except OSError:
+        listed = set()
+    if not shared_update.UPDATE_NAME.match(name) or name not in listed:
+        flash("No such update.", "error")
+        return redirect(url_for("admin_shared"))
+    current = _read_shared()
+    if request.form.get("base") != shared_update.fingerprint(current):
+        flash("schedule.txt changed since this page was loaded, so the preview may be "
+              "out of date. Nothing was changed -- look again and apply.", "error")
+        return redirect(url_for("admin_shared"))
+    u = next((x for x in shared_updates(current) if x["name"] == name), None)
+    if not u or u["status"] != "ready":
+        why = ("It is already applied." if u and u["status"] == "applied"
+               else " ".join(u["reasons"]) if u else "")
+        flash("Not applied. " + why, "error")
+        return redirect(url_for("admin_shared"))
+    errors, warnings = save_shared(u["result"])
+    if errors:
+        flash("Not applied. " + " ".join(errors), "error")
+        return redirect(url_for("admin_shared"))
+    admin_note("shared_update", name)
+    flash(f"Applied: {u['title'] or name}. The old version is kept as a .bak."
+          + (" " + " ".join(warnings) if warnings else ""), "ok")
+    return redirect(url_for("admin_shared"))
 
 
 # ===========================================================================

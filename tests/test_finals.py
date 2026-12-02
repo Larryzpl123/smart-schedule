@@ -1,10 +1,13 @@
-"""Fall 2026 final assessments: Dec 17 and 18 are finals days.
+"""Fall 2026 final assessments: Wed Dec 16 - Fri Dec 18, the school's schedule.
 
-Upper formers (11, 12): History on the morning of the 17th, English on the
-morning of the 18th; 9 and 10 the other way round -- the same @finals lines
-as last year (they are written MM.DD, so they carry over). Finals days are
-not cycle days, the student's classes are not drawn on them, and the days
-around them are untouched."""
+  Wed 16  Science 8:30-10 | Tech & Design 11-12:30 | UF English 1:30-3
+  Thu 17  UF History 8:30-10 | Art 11-12:30 | Math 1:30-3
+  Fri 18  Language 8:30-10 | Computer Science 11-12:30 | Make-ups 1:30-3
+
+Upper form = 11, 12; the lower form (9, 10) has History and English the other
+way round (History Wed afternoon, English Thu morning). Finals days are not
+cycle days, the student's classes are not drawn on them, and the days before
+them are untouched."""
 import os, subprocess, sys, tempfile, time
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
@@ -72,7 +75,7 @@ try:
             pg.wait_for_selector("#gbody .col", timeout=8000)
             pg.wait_for_timeout(400)
             res[form] = {k: pg.evaluate(DAY, k) for k in
-                         ("2026-12-14", "2026-12-16", "2026-12-17", "2026-12-18")}
+                         ("2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18")}
             if form == "27 - Junior":
                 res["colors"] = pg.evaluate("""() => { const out = {};
                   document.querySelectorAll('#gbody .block:not(.dayfull)').forEach(b => {
@@ -82,38 +85,47 @@ try:
             pg.close()
 
         up, low = res["27 - Junior"], res["29 - Freshman"]
-        d17, d18 = up["2026-12-17"], up["2026-12-18"]
-        ck(d17["info"] and d17["info"]["type"] == "finals" and d18["info"]["type"] == "finals",
-           f"Dec 17 and 18 are finals days ({d17['info']}, {d18['info']})")
-        ck(d17["info"]["cycle"] is None and d18["info"]["cycle"] is None, "and not cycle days")
-        ck(any(x.startswith("History Assessment") and "08:30" in x for x in d17["blocks"]),
-           f"upper former, Dec 17 morning: History ({d17['blocks']})")
-        ck(any(x.startswith("English Assessment") and "08:00" in x for x in d18["blocks"]),
-           f"upper former, Dec 18 morning: English ({d18['blocks']})")
-        ck(not any(x.startswith(("English Assessment")) for x in d17["blocks"])
-           and not any(x.startswith("History Assessment") for x in d18["blocks"]),
+        FIN = ("2026-12-16", "2026-12-17", "2026-12-18")
+        ck(all(up[k]["info"] and up[k]["info"]["type"] == "finals" for k in FIN),
+           f"Dec 16, 17 and 18 are finals days ({[up[k]['info'] and up[k]['info']['type'] for k in FIN]})")
+        ck(all(up[k]["info"]["cycle"] is None for k in FIN), "and not cycle days")
+
+        def has(day, name, t):
+            return any(x.startswith(name) and t in x for x in day["blocks"])
+        # the whole timetable, upper form
+        want = {"2026-12-16": [("Science Assessment", "08:30"), ("Tech & Design Assessment", "11:00"), ("English Assessment", "13:30")],
+                "2026-12-17": [("History Assessment", "08:30"), ("Art Assessment", "11:00"), ("Math Assessment", "13:30")],
+                "2026-12-18": [("World Language Assessment", "08:30"), ("Computer Science Assessment", "11:00"), ("Conflict / Make-up", "13:30")]}
+        for k, papers in want.items():
+            ck(all(has(up[k], n, t) for n, t in papers) and len(up[k]["blocks"]) == 3,
+               f"upper former, {k}: {', '.join(n.split(' Assessment')[0] + ' ' + t for n, t in papers)} ({up[k]['blocks']})")
+        ck(not any(x.startswith("History Assessment") for x in up["2026-12-16"]["blocks"])
+           and not any(x.startswith("English Assessment") for x in up["2026-12-17"]["blocks"]),
            "and not the lower formers' papers")
-        ck(not [x for x in d17["blocks"] + d18["blocks"]
-                if x.split(" ")[0] in ("Game", "Art", "French", "Adv.", "Playwriting", "Linear", "Revolution")],
+        ck(not [x for k in FIN for x in up[k]["blocks"]
+                if x.split(" ")[0] in ("Game", "French", "Adv.", "Playwriting", "Linear", "Revolution")],
            "no ordinary classes drawn on finals days")
-        l17, l18 = low["2026-12-17"], low["2026-12-18"]
-        ck(any(x.startswith("English Assessment") for x in l17["blocks"])
-           and any(x.startswith("History Assessment") for x in l18["blocks"]),
-           f"9th grade gets it the other way round ({l17['blocks'][:2]}, {l18['blocks'][:2]})")
+        # lower form: History and English swapped, everything else the same
+        ck(has(low["2026-12-16"], "History Assessment", "13:30") and has(low["2026-12-17"], "English Assessment", "08:30")
+           and not any(x.startswith("English Assessment") for x in low["2026-12-16"]["blocks"])
+           and not any(x.startswith("History Assessment") for x in low["2026-12-17"]["blocks"]),
+           f"9th grade: History Wed afternoon, English Thu morning ({low['2026-12-16']['blocks']}, {low['2026-12-17']['blocks']})")
+        ck(has(low["2026-12-16"], "Science Assessment", "08:30") and has(low["2026-12-18"], "World Language Assessment", "08:30"),
+           "and the shared papers at the same times")
         # (the live site also has admin anchors in its database, so the exact
         # day numbers differ here; what matters is that the days before stay
         # ordinary, consecutive cycle days)
-        before, mon = up["2026-12-16"], up["2026-12-14"]
+        before, mon = up["2026-12-15"], up["2026-12-14"]
         ck(before["info"] and before["info"]["cycle"] and len(before["blocks"]) >= 5,
-           f"Wed Dec 16 is still an ordinary school day ({before['info'] and before['info']['cycle']}, {len(before['blocks'])} blocks)")
-        ck(mon["info"]["cycle"] and (mon["info"]["cycle"] % 8) + 2 == before["info"]["cycle"]
-           or ((mon["info"]["cycle"] + 1) % 8) + 1 == before["info"]["cycle"],
-           f"Mon-Wed run on as consecutive cycle days ({mon['info']['cycle']} .. {before['info']['cycle']})")
+           f"Tue Dec 15 is still an ordinary school day ({before['info'] and before['info']['cycle']}, {len(before['blocks'])} blocks)")
+        ck(mon["info"]["cycle"] and (mon["info"]["cycle"] % 8) + 1 == before["info"]["cycle"],
+           f"Mon-Tue run on as consecutive cycle days ({mon['info']['cycle']} .. {before['info']['cycle']})")
 
         # each final in its subject's colour: the student's own class colour
         # for that department (History yellow, Math red...), not all pink
         cols = res.get("colors", {})
         ck(cols.get("History") == cols.get("Revolution") and cols.get("Math") == cols.get("Linear")
+           and cols.get("Tech") and cols.get("Science")
            and cols.get("English") == cols.get("Playwriting") and len({cols.get("History"), cols.get("Math"), cols.get("English")}) == 3,
            f"finals take their subject's class colour ({cols})")
         ck(not errs, f"no page errors: {errs}")

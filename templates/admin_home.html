@@ -16,6 +16,13 @@
   &nbsp;|&nbsp; <a href="{{ url_for('admin_logout') }}" style="color:var(--accent)">Admin log out</a>
 </div>
 
+{% if updates_ready %}
+<div class="flash" id="updatesReady" style="margin-bottom:1rem">
+  <b>{{ updates_ready }} update{{ '' if updates_ready == 1 else 's' }} to schedule.txt</b> came with the code.
+  <a href="{{ url_for('admin_shared') }}" style="color:var(--accent)">Review and apply →</a>
+</div>
+{% endif %}
+
 {% if email_on %}
 <div class="{{ 'flash error' if sends_today >= max_codes else 'hint' }}"
      style="margin-bottom:1rem;display:flex;gap:.6rem;align-items:center;flex-wrap:wrap">

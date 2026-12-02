@@ -34,6 +34,12 @@ and want that to win:
 ...but download the live one from /admin/shared first and merge, or you will
 throw away whatever was changed on the server.
 
+Better (2026-12): put the change in shared_updates/ instead. Each file there
+says "replace these lines with these", ships in push.zip, and shows up on
+/admin/shared with a preview and an Apply button that only goes through if
+the old lines are still exactly there. See shared_update.py. This build
+refuses to run if one of those files does not parse.
+
 The calendar/ trap (fixed 2026-09-06)
 -------------------------------------
 calendar/*.txt is shipped as code and overwritten on every push. That used to
@@ -67,6 +73,7 @@ FILES = [
     "mailer.py",
     "setup_db.py",
     "requirements.txt",
+    "shared_update.py",        # one-click updates to the server's schedule.txt
 ]
 FOLDERS = [
     "templates",              # all pages
@@ -75,6 +82,7 @@ FOLDERS = [
                               # overrides added through /admin live in the
                               # database now, not in these files. Before that
                               # they were in the files, and a push wiped them.
+    "shared_updates",         # changes to schedule.txt, applied from /admin/shared
 ]
 SINGLE = [
     ("static/app.html", "static/app.html"),   # the front-end, one file
@@ -168,6 +176,25 @@ def build():
         raise SystemExit(
             f"\nREFUSING TO BUILD — data files got into push/: {problems}\n"
             f"Fix build_push.py before uploading anything.")
+
+    # ---- shared_updates/: every file must parse --------------------------
+    # A broken one would only show up on the server as "Update file is broken";
+    # catch it here instead, before anything is uploaded.
+    sys.path.insert(0, HERE)
+    import shared_update
+    bad = []
+    upd_dir = os.path.join(HERE, "shared_updates")
+    for name in sorted(os.listdir(upd_dir)) if os.path.isdir(upd_dir) else []:
+        if not shared_update.UPDATE_NAME.match(name):
+            bad.append(f"{name}: name must be letters, digits, . _ - and end in .txt")
+            continue
+        with open(os.path.join(upd_dir, name), encoding="utf-8") as f:
+            _, _, err = shared_update.parse(f.read())
+        if err:
+            bad.append(f"{name}: {err}")
+    if bad:
+        raise SystemExit("\nREFUSING TO BUILD — broken file(s) in shared_updates/:\n  "
+                         + "\n  ".join(bad))
 
     # ---- completeness check: will the live site actually run? ------------
     have = {os.path.relpath(os.path.join(r, f), os.path.join(PUSH, "templates"))
