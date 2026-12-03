@@ -333,6 +333,10 @@ html.ssa-booting *,html.ssa-booting *::before,html.ssa-booting *::after{transiti
       padding:.1rem .35rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
       cursor:default}
   .hw.during{background:var(--hwduring);color:var(--hwduringink)}
+  /* A yellow "due" chip on a yellow block (History) vanished. When the two
+     colours are too close (see hwClash), the chip goes dark with yellow text
+     -- the "in class" chip's colours -- plus a ring, so it still reads "due". */
+  .hw.clash{background:var(--hwduring);color:var(--hwsolid);box-shadow:inset 0 0 0 1.5px var(--hwsolid)}
 
   .nowbar{position:absolute;left:0;right:0;height:0;border-top:2px solid var(--nowline);z-index:7}
   .nowbar::before{content:"";position:absolute;left:-3px;top:-4px;width:7px;height:7px;border-radius:50%;background:var(--nowline)}
@@ -2444,6 +2448,13 @@ function render(){
   }
   layoutOverlaps();
   clipBlocks();
+  /* Last, after every layout pass: reading a computed colour settles the
+     blocks' styles, and anything changed after that would play as a .15s
+     transition -- layoutOverlaps() then measured blocks mid-animation, at full
+     width, and stopped marking squeezed ones narrow. (And not earlier, per
+     column: a column not yet in the page has no computed colours at all.) */
+  document.querySelectorAll("#gbody .block .hw").forEach(h=>{
+    if(hwClash(h.closest(".block"),h))h.classList.add("clash");});
   renderedTodayKey=todayKey;
 }
 
@@ -3996,6 +4007,28 @@ function parseHwSrc(src){
    destroying with the same gesture is a trap, and adjusting something you had
    just added meant opening the whole edit form. Now the gesture opens this,
    and Delete is a button inside it. */
+/* Is the chip's colour too close to its block's to see? Perceptual distance
+   (CIE76 delta E in Lab) between the two colours as actually painted, so it
+   follows the theme and any custom hex colour. Measured on the palette: the
+   dark theme's yellow chip is 13 from a yellow block, 31 from orange (still
+   readable), 44+ from everything else; the light theme never comes under 73.
+   So 25: yellow blocks only, today. */
+const HW_CLASH_DE=25;
+function rgbOf(css){const m=String(css).match(/[\d.]+/g);return m&&m.length>=3?m.slice(0,3).map(Number):null;}
+function labOf([r,g,b]){
+  const f=c=>{c/=255;return c>0.04045?Math.pow((c+0.055)/1.055,2.4):c/12.92;};
+  const R=f(r),G=f(g),B=f(b);
+  const X=(R*.4124+G*.3576+B*.1805)/.95047, Y=R*.2126+G*.7152+B*.0722, Z=(R*.0193+G*.1192+B*.9505)/1.08883;
+  const t=v=>v>0.008856?Math.cbrt(v):7.787*v+16/116;
+  return [116*t(Y)-16, 500*(t(X)-t(Y)), 200*(t(Y)-t(Z))];
+}
+function hwClash(block,chip){
+  if(chip.classList.contains("during"))return false;
+  const a=rgbOf(getComputedStyle(block).backgroundColor), b=rgbOf(getComputedStyle(chip).backgroundColor);
+  if(!a||!b)return false;
+  const A=labOf(a),B=labOf(b);
+  return Math.hypot(A[0]-B[0],A[1]-B[1],A[2]-B[2])<HW_CLASH_DE;
+}
 /* "due before class" / "do in class" reads wrong on a final or an event. */
 function qWhenLabels(per){
   const t=hwIsTarget(per), o=document.getElementById("qWhen").options;
