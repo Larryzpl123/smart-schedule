@@ -10,6 +10,8 @@ academic calendar.
 Built for Shady Side Academy's Senior School. It is a student project and not
 an official school tool.
 
+Live at: https://smartschedule.pythonanywhere.com/
+
 ## Two ways to run it, and why
 
 The interesting design decision is that there are two modes and **one app**.
