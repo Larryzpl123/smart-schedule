@@ -2572,7 +2572,7 @@ function clipBlocks(){
     blk.classList.toggle("tight", blk.getBoundingClientRect().height-(+blk.dataset.push||0) < 34);
     const nameEl=kids[0];
     nameEl.style.webkitLineClamp=""; nameEl.style.display=""; nameEl.style.webkitBoxOrient="";
-    nameEl.style.overflow="";
+    nameEl.style.overflow=""; nameEl.style.lineHeight=""; nameEl.style.fontSize="";
     const cs=getComputedStyle(blk);
     /* Sub-pixel grace: a line overflowing by a hair is invisible (it runs into
        the padding, which is inside the clipping box anyway), and dropping a
@@ -2585,7 +2585,18 @@ function clipBlocks(){
     // The name always stays -- an empty coloured rectangle is worse than a
     // shortened title -- but it gets clamped to the number of lines that fit.
     if(nameEl.offsetHeight>avail){
-      const lh=parseFloat(getComputedStyle(nameEl).lineHeight)||13;
+      let lh=parseFloat(getComputedStyle(nameEl).lineHeight)||nameEl.offsetHeight||13;
+      /* Not even ONE line fits (a 10-minute block, with a font whose normal
+         line is taller -- the Mac's: "Report to Hillman Terrace" on
+         Convocation day stuck out 2.5px past the grace and lost the bottom
+         of its p). The name still has to stay, so tighten that one line to
+         the room there is, and shrink the letters if even that is too tight. */
+      if(lh>avail){
+        const fs=parseFloat(getComputedStyle(nameEl).fontSize)||11;
+        nameEl.style.lineHeight=Math.floor(avail)+"px";
+        if(fs>avail*0.85)nameEl.style.fontSize=(Math.floor(avail*0.85*10)/10)+"px";
+        lh=Math.floor(avail);
+      }
       const lines=Math.max(1,Math.floor(avail/lh));
       nameEl.style.display="-webkit-box";
       nameEl.style.webkitBoxOrient="vertical";

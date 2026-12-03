@@ -106,7 +106,9 @@ printf '%s\n' "${FILES[@]}" | xargs -P "$JOBS" -I{} bash -c 'run_one "$1"' _ {}
 
 # remember this run's times for the next one's ordering (merge, keep the rest)
 { cat "$OUT"/*.time 2>/dev/null
-  [ -f "$TIMES" ] && awk 'NR==FNR {seen[$1]=1; next} !($1 in seen)' <(cat "$OUT"/*.time 2>/dev/null) "$TIMES"
+  # "|| awk", not "-f && awk": with no times file yet, the && form makes the
+  # group fail, pipefail fails the pipeline, and the mv below never ran
+  [ ! -f "$TIMES" ] || awk 'NR==FNR {seen[$1]=1; next} !($1 in seen)' <(cat "$OUT"/*.time 2>/dev/null) "$TIMES"
 } | sort > "$TIMES.new" && mv "$TIMES.new" "$TIMES"
 
 FAILED=()

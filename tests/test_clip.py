@@ -145,6 +145,14 @@ try:
 
         bad = pg.evaluate(MEASURE)
         ck(not bad, f"nothing is left half-cut on Convocation day ({bad[:3]})")
+        # The same with a font whose normal line is taller -- the Mac's fell
+        # back to SF Mono and "Report to Hillman Terrace" (a 10-minute block)
+        # stuck out 2.5px. A tall line-height stands in for that font here.
+        pg.add_style_tag(content="#gbody .block .bname{line-height:1.6}")
+        pg.evaluate("clipBlocks()")
+        badmac = pg.evaluate(MEASURE)
+        ck(not badmac, f"...and with a taller font (the Mac's), still nothing half-cut ({badmac[:3]})")
+        pg.evaluate("document.querySelectorAll('style').forEach(s => { if (s.textContent.includes('line-height:1.6')) s.remove(); }); clipBlocks()")
         solo = pg.evaluate(SOLO)
         ck(not solo, f"Convocation day: blocks whose times clash with nothing are full width ({solo[:3]})")
         tens = pg.evaluate("""() => Array.from(document.querySelectorAll('#gbody .block:not(.dayfull)'))
