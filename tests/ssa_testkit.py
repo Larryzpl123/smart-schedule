@@ -15,6 +15,8 @@ They rely on two lines in app.html: window.__ssa.ready (set at the end of
 init) and window.__ssa.renders (counted at the end of render). Both are
 inert in normal use.
 """
+import os
+import shutil
 import time
 import urllib.error
 import urllib.request
@@ -60,3 +62,33 @@ def settle(page, before, timeout=4000):
     # a render can be followed by a second one in the same tick (an axis refit,
     # reloadMine after a save); let the frame finish
     page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+
+
+# The cloud machine these tests were written on has Chromium at a fixed path;
+# a laptop has Playwright's own download instead (python3 -m playwright install
+# chromium). launch(**CHROMIUM) works on both.
+_CLOUD_CHROMIUM = "/opt/pw-browsers/chromium"
+CHROMIUM = {"executable_path": _CLOUD_CHROMIUM} if os.path.exists(_CLOUD_CHROMIUM) else {}
+
+# Sample Veracross PDFs (real students -- private repo only, never in the
+# cloud copy): SSA_PDFS, or /tmp/pdfs.
+PDF_DIR = os.environ.get("SSA_PDFS", "/tmp/pdfs")
+
+
+# What a test's private copy of the app leaves out. On the cloud machine the
+# app folder holds just the app; on the laptop it is the whole Smart Schedule
+# folder -- .git, the public clone (ss-fresh), the old broken one, _to_delete,
+# Claude outputs -- and copying all that made some tests take 30-80 s there.
+NOT_APP = ("push", "push.zip", "__pycache__", "*.db", ".git", "ss-fresh", "smart-schedule*",
+           "_to_delete", "_unz", "Claude outputs", "tests.zip", "*.bak", ".test_times", ".DS_Store")
+
+
+def copy_app(src, dst, ignore=None):
+    """shutil.copytree for the app, minus NOT_APP (plus the caller's own ignore)."""
+    base = shutil.ignore_patterns(*NOT_APP)
+    def ign(d, names):
+        out = set(base(d, names))
+        if ignore:
+            out |= set(ignore(d, names))
+        return out
+    shutil.copytree(src, dst, ignore=ign)

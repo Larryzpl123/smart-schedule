@@ -7,7 +7,7 @@
   install / storage help still work from there.
 - Toolbar style: every option showing (default) or one button per switch."""
 import json, os, re, subprocess, sys, tempfile, time
-from ssa_testkit import ready, renders, settle, wait_up
+from ssa_testkit import CHROMIUM, ready, renders, settle, wait_up
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir))
@@ -52,7 +52,7 @@ try:
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
-        b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+        b = pw.chromium.launch(**CHROMIUM)
         ctx = b.new_context(viewport={"width": 1280, "height": 900})
         pg = ctx.new_page()
         errs = []

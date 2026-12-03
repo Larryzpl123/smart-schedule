@@ -10,7 +10,7 @@ Admin edits now live in the database and are laid over the file when it is
 served, so the file stays free to edit locally and push.
 """
 import os, shutil, sqlite3, subprocess, sys, tempfile, time
-from ssa_testkit import wait_up
+from ssa_testkit import copy_app, wait_up
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
 # run from a checkout on any machine; override with SSA_APP if it is elsewhere.
@@ -22,7 +22,7 @@ import urllib.request, urllib.parse, urllib.error, http.cookiejar
 
 WORK = tempfile.mkdtemp(prefix="ssa_ce_")
 APP = os.path.join(WORK, "app")
-shutil.copytree(APP_DIR, APP, ignore=shutil.ignore_patterns(
+copy_app(APP_DIR, APP, ignore=shutil.ignore_patterns(
     "push", "push.zip", "__pycache__", "*.db"))
 DB = os.path.join(WORK, "schedule.db")
 PORT = "5192"

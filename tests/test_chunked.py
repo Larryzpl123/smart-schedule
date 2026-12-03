@@ -8,7 +8,7 @@ the full one. Here a small proxy sends the page in two pieces with a pause
 between, and every frame is sampled: whenever the toolbar is visible its
 switches must already match what was saved."""
 import os, subprocess, sys, tempfile, threading, time, urllib.request
-from ssa_testkit import ready, wait_up
+from ssa_testkit import CHROMIUM, ready, wait_up
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
@@ -75,7 +75,7 @@ SAMPLER = """(() => { window.__fr = []; const snap = () => {
 try:
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
-        b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+        b = pw.chromium.launch(**CHROMIUM)
         errs = []
         for compact in (False, True):
             tag = "compact toolbar" if compact else "full toolbar"

@@ -6,7 +6,7 @@
   3. homework markers were nearly invisible.
 """
 import os, shutil, subprocess, sys, tempfile, time
-from ssa_testkit import ready, wait_up
+from ssa_testkit import CHROMIUM, copy_app, ready, wait_up
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
 # run from a checkout on any machine; override with SSA_APP if it is elsewhere.
@@ -18,7 +18,7 @@ import urllib.request, urllib.parse, http.cookiejar
 
 WORK = tempfile.mkdtemp(prefix="ssa_f3_")
 APP = os.path.join(WORK, "app")
-shutil.copytree(APP_DIR, APP, ignore=shutil.ignore_patterns(
+copy_app(APP_DIR, APP, ignore=shutil.ignore_patterns(
     "push", "push.zip", "__pycache__", "*.db"))
 DB = os.path.join(WORK, "d", "schedule.db")
 PORT = "5170"
@@ -57,7 +57,7 @@ try:
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
-        b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+        b = pw.chromium.launch(**CHROMIUM)
         pg = b.new_page(viewport={"width": 1400, "height": 950})
         errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))

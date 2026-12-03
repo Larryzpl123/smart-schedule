@@ -9,7 +9,7 @@ way round (History Wed afternoon, English Thu morning). Finals days are not
 cycle days, the student's classes are not drawn on them, and the days before
 them are untouched."""
 import os, subprocess, sys, tempfile, time
-from ssa_testkit import ready, wait_up
+from ssa_testkit import CHROMIUM, ready, wait_up
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir))
@@ -61,7 +61,7 @@ try:
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
-        b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+        b = pw.chromium.launch(**CHROMIUM)
         errs = []
         res = {}
         for form in ("27 - Junior", "29 - Freshman"):

@@ -7,7 +7,7 @@ a calendar change made on the server comes through by itself. The account
 app is never cached. And local mode has no 200-event ceiling -- only the
 browser-storage one."""
 import http.cookiejar, os, subprocess, sys, tempfile, time, urllib.parse, urllib.request
-from ssa_testkit import ready, wait_up
+from ssa_testkit import CHROMIUM, ready, wait_up
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir))
@@ -65,7 +65,7 @@ try:
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
-        b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+        b = pw.chromium.launch(**CHROMIUM)
         ctx = b.new_context(viewport={"width": 1280, "height": 900})
         pg = ctx.new_page()
         errs = []

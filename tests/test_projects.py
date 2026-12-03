@@ -12,7 +12,7 @@ percentage and a list of ticks disagree the first time anyone edits one, and
 then the bar lies.
 """
 import os, json, subprocess, sys, tempfile, time
-from ssa_testkit import ready, renders, settle, wait_up
+from ssa_testkit import CHROMIUM, ready, renders, settle, wait_up
 import urllib.request, urllib.parse, urllib.error, http.cookiejar
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
@@ -124,7 +124,7 @@ try:
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
-        b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+        b = pw.chromium.launch(**CHROMIUM)
         pg = b.new_page(viewport={"width": 1500, "height": 950})
         errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))

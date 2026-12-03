@@ -7,7 +7,7 @@ This one makes the gestures: double-click empty grid -> new event (with a
 note), double-click it -> edit, double-click a class -> homework. And the
 sample page stays read-only."""
 import os, subprocess, sys, tempfile, time
-from ssa_testkit import ready, renders, settle, wait_up
+from ssa_testkit import CHROMIUM, ready, renders, settle, wait_up
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir))
@@ -52,7 +52,7 @@ try:
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
-        b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+        b = pw.chromium.launch(**CHROMIUM)
         pg = b.new_page(viewport={"width": 1280, "height": 1000})
         errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))

@@ -9,7 +9,7 @@ back when they remove it. A floor and a ceiling stop one 2am entry from
 squashing the school day into nothing.
 """
 import os, subprocess, sys, tempfile, time
-from ssa_testkit import ready, wait_up
+from ssa_testkit import CHROMIUM, ready, wait_up
 import urllib.request, urllib.parse, http.cookiejar
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
@@ -65,7 +65,7 @@ try:
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
-        b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+        b = pw.chromium.launch(**CHROMIUM)
         pg = b.new_page(viewport={"width": 1500, "height": 950})
         errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))

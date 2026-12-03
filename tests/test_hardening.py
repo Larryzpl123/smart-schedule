@@ -1,6 +1,6 @@
 """The two hardening fixes from the review pass."""
 import os, shutil, subprocess, sys, tempfile, time
-from ssa_testkit import wait_up
+from ssa_testkit import copy_app, wait_up
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
 # run from a checkout on any machine; override with SSA_APP if it is elsewhere.
@@ -12,7 +12,7 @@ import urllib.request, urllib.parse, http.cookiejar
 
 WORK = tempfile.mkdtemp(prefix="ssa_sec_")
 APP = os.path.join(WORK, "app")
-shutil.copytree(APP_DIR, APP, ignore=shutil.ignore_patterns("push","push.zip","__pycache__","*.db"))
+copy_app(APP_DIR, APP, ignore=shutil.ignore_patterns("push","push.zip","__pycache__","*.db"))
 env = dict(os.environ, DB_PATH=os.path.join(WORK,"d.db"), SECRET_KEY="s", ADMIN_PASSWORD="apw", FLASK_RUN_PORT="5175")
 for k in ("SMTP_HOST","SMTP_USER","SMTP_PASS"): env.pop(k,None)
 srv = subprocess.Popen([sys.executable,"-c","import app; app.app.run(port=5175, debug=False)"],

@@ -7,7 +7,7 @@ Every animation frame of a deliberately slow load is sampled here: the year
 must never be anything but the current one, the links never without the
 clock, and a 24h student's clock must not start in 12h and flip."""
 import os, subprocess, sys, tempfile, time
-from ssa_testkit import ready, wait_up
+from ssa_testkit import CHROMIUM, ready, wait_up
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir))
@@ -64,7 +64,7 @@ def check(tag, fr):
 try:
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
-        b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+        b = pw.chromium.launch(**CHROMIUM)
         errs = []
 
         # ---- account ----

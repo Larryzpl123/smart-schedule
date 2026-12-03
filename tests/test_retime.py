@@ -16,6 +16,7 @@ rotation, and the binding lives in the shared config so the 8am switch is one
 word, edited from a phone, with no deploy.
 """
 import os, shutil, socket, subprocess, sys, tempfile, time, urllib.request
+from ssa_testkit import copy_app
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir))
@@ -84,7 +85,7 @@ ck(any("not a real date" in x for x in e), "an impossible date is refused")
 
 # ---------------------------------------------------------------------------
 CODE = os.path.join(WORK, "code")
-shutil.copytree(APP_DIR, CODE, ignore=shutil.ignore_patterns(
+copy_app(APP_DIR, CODE, ignore=shutil.ignore_patterns(
     "push", "push.zip", "__pycache__", "*.db", "tests"))
 SHARED = os.path.join(CODE, "schedule.txt")
 def set_shared(variant):

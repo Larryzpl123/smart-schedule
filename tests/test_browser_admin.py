@@ -1,6 +1,6 @@
 """Drive the admin export/restore pages in a real browser."""
 import os
-from ssa_testkit import wait_up
+from ssa_testkit import CHROMIUM, wait_up
 import json, os, subprocess, sys, tempfile, time, signal, shutil
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
@@ -40,7 +40,7 @@ def ck(c,l):
 try:
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
-        b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+        b = pw.chromium.launch(**CHROMIUM)
         pg = b.new_page(accept_downloads=True)
         errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.goto("http://127.0.0.1:5113/admin/login")

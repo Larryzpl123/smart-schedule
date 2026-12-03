@@ -6,7 +6,7 @@ email/portal") used to widen its own column in the band -- grid columns are
 after it drifted off its day ("CMU decision" on Tuesday sat half on Monday).
 And the band's "all day" label is left-aligned like the hour labels below."""
 import os, subprocess, sys, tempfile, time
-from ssa_testkit import ready, wait_up
+from ssa_testkit import CHROMIUM, ready, wait_up
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir))
@@ -58,7 +58,7 @@ try:
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
-        b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+        b = pw.chromium.launch(**CHROMIUM)
         errs = []
         for width, days in ((1280, "7"), (1280, "5"), (900, "7")):
             pg = b.new_page(viewport={"width": width, "height": 900})

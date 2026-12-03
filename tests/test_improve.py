@@ -8,7 +8,7 @@
   D. /edit warns before you navigate away from unsaved typing
 """
 import os
-from ssa_testkit import wait_up
+from ssa_testkit import copy_app, wait_up
 import glob, json, os, shutil, subprocess, sys, tempfile, time
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
@@ -21,7 +21,7 @@ import urllib.request, urllib.parse, http.cookiejar
 
 WORK = tempfile.mkdtemp(prefix="ssa_imp_")
 APP = os.path.join(WORK, "app")
-shutil.copytree(APP_DIR, APP, ignore=shutil.ignore_patterns(
+copy_app(APP_DIR, APP, ignore=shutil.ignore_patterns(
     "push", "push.zip", "__pycache__", "*.db"))
 DATA = os.path.join(WORK, "data")
 os.makedirs(DATA, exist_ok=True)

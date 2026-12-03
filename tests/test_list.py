@@ -13,7 +13,7 @@ Two things had to exist first:
     exactly how a repeating event ends up in one view and missing from another.
 """
 import os, subprocess, sys, tempfile, time
-from ssa_testkit import ready, renders, settle, wait_up
+from ssa_testkit import CHROMIUM, ready, renders, settle, wait_up
 import urllib.request, urllib.parse, http.cookiejar
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
@@ -71,7 +71,7 @@ try:
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
-        b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+        b = pw.chromium.launch(**CHROMIUM)
         pg = b.new_page(viewport={"width": 1500, "height": 950})
         errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))

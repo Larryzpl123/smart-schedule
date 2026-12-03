@@ -6,7 +6,7 @@ context to Asia/Shanghai and picks a real UTC instant that is Wed evening in
 Pittsburgh but already Thu morning in Shanghai -- exactly the failure mode
 Larry described ("变成周五")."""
 import os, subprocess, sys, tempfile, time
-from ssa_testkit import wait_up
+from ssa_testkit import CHROMIUM, wait_up
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
 # run from a checkout on any machine; override with SSA_APP if it is elsewhere.
@@ -51,7 +51,7 @@ try:
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
-        b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+        b = pw.chromium.launch(**CHROMIUM)
         ctx = b.new_context(timezone_id="Asia/Shanghai", locale="zh-CN")
         pg = ctx.new_page()
         errs = []

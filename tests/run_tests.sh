@@ -48,6 +48,13 @@ if [ ${#FILES[@]} -eq 0 ]; then
   echo "no test files matched: ${PATTERNS[*]}"; exit 1
 fi
 
+# a 10-minute cap per file -- with whichever timeout this machine has: macOS
+# ships none ("brew install coreutils" adds gtimeout); without one, no cap
+if command -v timeout >/dev/null 2>&1; then TO="timeout 600"
+elif command -v gtimeout >/dev/null 2>&1; then TO="gtimeout 600"
+else TO=""; fi
+export TO
+
 # leftover test servers (only ours: they are started as "import app; app.app.run(port=...")
 pkill -f "import app; app.app.run(port=" 2>/dev/null || true
 
@@ -71,7 +78,7 @@ run_one() {
   local log="$OUT/$f.log"
   local t0 t1
   t0=$(date +%s)
-  timeout 600 python3 "$f" > "$log" 2>&1
+  $TO python3 "$f" > "$log" 2>&1
   local rc=$?
   t1=$(date +%s)
   # every test file prints "ALL PASS", "ALL PASSED" or "<n> FAILED"

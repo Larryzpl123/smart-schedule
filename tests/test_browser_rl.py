@@ -1,6 +1,6 @@
 """Click the new Resend button and look at the admin cap banner for real."""
 import os, subprocess, sys, tempfile, time, signal, shutil, sqlite3
-from ssa_testkit import wait_up
+from ssa_testkit import CHROMIUM, copy_app, wait_up
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
 # run from a checkout on any machine; override with SSA_APP if it is elsewhere.
@@ -13,7 +13,7 @@ env=dict(os.environ,DB_PATH=DBP,SECRET_KEY="x",ADMIN_PASSWORD="apw",
          MAX_CODES_PER_DAY="3",CODE_TTL_SECONDS="900",
          SMTP_HOST="fake",SMTP_USER="fake",SMTP_PASS="fake")   # is_enabled() -> True
 # stub the actual send so nothing tries real SMTP
-os.makedirs(os.path.join(WORK,"code")); shutil.copytree(APP_DIR,os.path.join(WORK,"code","app"),
+os.makedirs(os.path.join(WORK,"code")); copy_app(APP_DIR,os.path.join(WORK,"code","app"),
     ignore=shutil.ignore_patterns("push","push.zip","__pycache__"))
 APP=os.path.join(WORK,"code","app")
 open(os.path.join(APP,"runner.py"),"w").write(
@@ -34,7 +34,7 @@ def sent(): return [l for l in open(os.path.join(WORK,"sent.log")) if l.strip()]
 try:
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
-        b=pw.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+        b=pw.chromium.launch(**CHROMIUM)
         pg=b.new_page(); errs=[]; pg.on("pageerror",lambda e:errs.append(str(e)))
         pg.on("dialog", lambda d: d.accept())
 

@@ -7,7 +7,7 @@ with yellow text. Measured from what is actually painted: every chip, on
 every palette colour, in both themes, must stand at least delta E 25 from its
 block -- and only the chips that needed it change (the rest stay yellow)."""
 import os, subprocess, sys, tempfile, time, math
-from ssa_testkit import ready, wait_up
+from ssa_testkit import CHROMIUM, ready, wait_up
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir))
@@ -68,7 +68,7 @@ PROBE = """() => Array.from(document.querySelectorAll('#gbody .hw')).map(h => {
 try:
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
-        br = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+        br = pw.chromium.launch(**CHROMIUM)
         errs = []
         for theme in ("dark", "light"):
             pg = br.new_page(viewport={"width": 1500, "height": 1100})

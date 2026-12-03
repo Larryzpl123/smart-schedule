@@ -1,5 +1,6 @@
 """When pdfplumber is absent the app must say SO, not blame the student's file."""
 import os
+from ssa_testkit import copy_app
 import io, json, os, sys, tempfile, shutil, subprocess
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
@@ -22,7 +23,7 @@ if not _g.glob(_o.path.join(_dir, "*.pdf")):
 
 
 WORK=tempfile.mkdtemp(prefix="ssa_pm_"); CODE=os.path.join(WORK,"code")
-shutil.copytree(APP_DIR,CODE,ignore=shutil.ignore_patterns("push","push.zip","__pycache__"))
+copy_app(APP_DIR,CODE,ignore=shutil.ignore_patterns("push","push.zip","__pycache__"))
 # make "import pdfplumber" fail, exactly like a server where nobody ran pip
 open(os.path.join(CODE,"blockpdf.py"),"w").write(
     "import sys, importlib.abc\n"

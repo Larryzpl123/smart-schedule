@@ -1,6 +1,6 @@
 """Cycle days must match the SSA Daily WALK, and the admin anchor tool must work."""
 import os, re, shutil, signal, subprocess, sys, tempfile, time
-from ssa_testkit import ready
+from ssa_testkit import CHROMIUM, copy_app, ready, wait_up
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
 # run from a checkout on any machine; override with SSA_APP if it is elsewhere.
@@ -9,11 +9,11 @@ APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
 
 
 WORK=tempfile.mkdtemp(prefix="ssa_cy_"); CODE=os.path.join(WORK,"code")
-shutil.copytree(APP_DIR,CODE,ignore=shutil.ignore_patterns("push","push.zip","__pycache__"))
+copy_app(APP_DIR,CODE,ignore=shutil.ignore_patterns("push","push.zip","__pycache__"))
 env=dict(os.environ,DB_PATH=os.path.join(WORK,"d","schedule.db"),SECRET_KEY="x",ADMIN_PASSWORD="apw")
 for k in ("SMTP_HOST","SMTP_USER","SMTP_PASS"): env.pop(k,None)
 srv=subprocess.Popen([sys.executable,"-c","import app; app.app.run(port=5116,debug=False)"],
-    cwd=CODE,env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(3)
+    cwd=CODE,env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); wait_up(5116)
 FAIL=[]
 def ck(c,l):
     print(("  PASS  " if c else "  FAIL  ")+l)
@@ -26,7 +26,7 @@ WALK={"2026-08-25":None,   # Convocation - Day 0, must NOT be a cycle day
 try:
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
-        b=pw.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+        b=pw.chromium.launch(**CHROMIUM)
         pg=b.new_page(viewport={"width":1500,"height":950}); errs=[]
         pg.on("pageerror",lambda e:errs.append(str(e)))
         pg.goto("http://127.0.0.1:5116/register")

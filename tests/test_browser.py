@@ -1,7 +1,7 @@
 """Drive the real /edit page in Chromium: does 'Load from a .txt file' actually
 work, and does it survive the form<->text mode sync?"""
 import os, subprocess, sys, tempfile, time, signal, shutil
-from ssa_testkit import wait_up
+from ssa_testkit import CHROMIUM, wait_up
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
 # run from a checkout on any machine; override with SSA_APP if it is elsewhere.
@@ -53,7 +53,7 @@ try:
     open(tf, "w", encoding="utf-8").write(UPLOAD)
 
     with sync_playwright() as pw:
-        b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+        b = pw.chromium.launch(**CHROMIUM)
         pg = b.new_page()
         errs, four04 = [], []
         pg.on("pageerror", lambda e: errs.append(str(e)))

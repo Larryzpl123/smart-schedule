@@ -156,7 +156,7 @@ ck(_app.ADMIN_FRESH_SECONDS <= 30 * 60,
 
 # ---- 3b. a STALE session: the whole point of the gate ---------------------
 # A stolen cookie is a signed-in session. It must not be able to export.
-PORT3 = "5219"
+PORT3 = "5281"
 env3 = dict(env, FLASK_RUN_PORT=PORT3, ADMIN_FRESH_SECONDS="1",
             DB_PATH=os.path.join(WORK, "d3", "schedule.db"))
 srv3 = subprocess.Popen(
@@ -205,7 +205,7 @@ ck("reauth" not in url and page[:1] not in ("{", "["),
 srv3.terminate()
 
 # ---- 4. no key, no export --------------------------------------------------
-PORT2 = "5218"
+PORT2 = "5282"
 env2 = dict(env, FLASK_RUN_PORT=PORT2,
             DB_PATH=os.path.join(WORK, "d2", "schedule.db"))
 env2.pop("BACKUP_KEY", None)
@@ -286,7 +286,7 @@ ck(not os.path.exists(planted),
 # end-to-end encryption, so it is tied to a mailbox the admin PASSWORD alone
 # does not reach. Without SMTP the mailer prints, so the printed code is the
 # stand-in for the email here.
-P5 = "5221"
+P5 = "5283"
 OUT5 = os.path.join(WORK, "server5.log")
 env5 = dict(env, FLASK_RUN_PORT=P5, ADMIN_EMAIL="larry@school.example",
             DB_PATH=os.path.join(WORK, "d5", "schedule.db"))

@@ -7,7 +7,7 @@ default was flipped to private. Now the whole lookup feature is gone: the box,
 the index, and the per-student endpoint.
 """
 import os, shutil, sqlite3, subprocess, sys, tempfile, time
-from ssa_testkit import wait_up
+from ssa_testkit import copy_app, wait_up
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
 # run from a checkout on any machine; override with SSA_APP if it is elsewhere.
@@ -19,7 +19,7 @@ import urllib.request, urllib.parse, urllib.error, http.cookiejar
 
 WORK = tempfile.mkdtemp(prefix="ssa_pv_")
 APP = os.path.join(WORK, "app")
-shutil.copytree(APP_DIR, APP, ignore=shutil.ignore_patterns(
+copy_app(APP_DIR, APP, ignore=shutil.ignore_patterns(
     "push", "push.zip", "__pycache__", "*.db"))
 DB = os.path.join(WORK, "schedule.db")
 PORT = "5190"

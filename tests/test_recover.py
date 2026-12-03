@@ -14,7 +14,7 @@ deadlines rather than a timetable you could reconstruct from a PDF.
     that" is a real question whose answer was "page through the weeks".
 """
 import os, subprocess, sys, tempfile, time
-from ssa_testkit import ready, wait_up
+from ssa_testkit import CHROMIUM, ready, wait_up
 import urllib.request, urllib.parse, http.cookiejar, json
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
@@ -178,7 +178,7 @@ try:
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
-        b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+        b = pw.chromium.launch(**CHROMIUM)
         pg = b.new_page(viewport={"width": 1500, "height": 950})
         errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))

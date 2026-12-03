@@ -11,7 +11,7 @@ that appear twice, a result that would break the timetable, a broken update
 file, a stale preview, a path outside the folder, not being logged in, and
 applying twice."""
 import os, re, shutil, subprocess, sys, tempfile, time, glob
-from ssa_testkit import wait_up
+from ssa_testkit import copy_app, wait_up
 import urllib.request, urllib.parse, http.cookiejar, html
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
@@ -27,7 +27,7 @@ def ck(c, l):
 # A copy of the app, so the test can write schedule.txt freely.
 WORK = tempfile.mkdtemp(prefix="ssa_su_")
 CODE = os.path.join(WORK, "code")
-shutil.copytree(APP_DIR, CODE, ignore=shutil.ignore_patterns("push", "push.zip", "*.db", "__pycache__", "tests", "samples"))
+copy_app(APP_DIR, CODE, ignore=shutil.ignore_patterns("push", "push.zip", "*.db", "__pycache__", "tests", "samples"))
 SCHED = os.path.join(CODE, "schedule.txt")
 UPD = os.path.join(CODE, "shared_updates")
 
@@ -39,7 +39,7 @@ ck(shipped and not [e for e in errs if e[1]], f"every shipped file in shared_upd
 
 # ---- and build_push.py refuses to ship a broken one ----
 BW = tempfile.mkdtemp(prefix="ssa_su_build_")
-shutil.copytree(APP_DIR, os.path.join(BW, "c"), ignore=shutil.ignore_patterns("push", "push.zip", "*.db", "__pycache__", "tests", "samples"))
+copy_app(APP_DIR, os.path.join(BW, "c"), ignore=shutil.ignore_patterns("push", "push.zip", "*.db", "__pycache__", "tests", "samples"))
 open(os.path.join(BW, "c", "shared_updates", "2099-01-01-broken.txt"), "w").write("<<<<<<< replace\n@x\n>>>>>>>\n")
 r = subprocess.run([sys.executable, "build_push.py"], cwd=os.path.join(BW, "c"), capture_output=True, text=True)
 ck(r.returncode != 0 and "2099-01-01-broken.txt" in (r.stdout + r.stderr) and not os.path.exists(os.path.join(BW, "c", "push.zip")),

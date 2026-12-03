@@ -4,7 +4,7 @@ The browser's own arrow was jammed against the right edge. Selects draw their
 own chevron, inset from the edge, with room for it on phones too (the narrow
 layout's padding rule used to reset it)."""
 import os, subprocess, sys, tempfile, time
-from ssa_testkit import wait_up
+from ssa_testkit import CHROMIUM, wait_up
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir))
@@ -38,7 +38,7 @@ PROBE = """() => { const e = document.getElementById('yearSel'), c = getComputed
 try:
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
-        b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+        b = pw.chromium.launch(**CHROMIUM)
         errs = []
         for w in (1280, 400):
             pg = b.new_page(viewport={"width": w, "height": 900})

@@ -1,5 +1,6 @@
 """Migration guard + smoke test that nothing existing broke."""
 import os
+from ssa_testkit import copy_app
 import io, os, subprocess, sys, tempfile, textwrap
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
@@ -16,7 +17,7 @@ def ck(c,l):
 # ---- migration guard: DB_PATH set, but old DB still in the code dir --------
 print("\n[guard] forgotten-migration warning")
 work = tempfile.mkdtemp(prefix="ssa_guard_")
-code = os.path.join(work, "code"); import shutil; shutil.copytree(APP_DIR, code)
+code = os.path.join(work, "code"); import shutil; copy_app(APP_DIR, code)
 open(os.path.join(code, "schedule.db"), "wb").write(b"")      # pretend old DB
 env = dict(os.environ, DB_PATH=os.path.join(work, "data", "schedule.db"),
            SECRET_KEY="x", ADMIN_PASSWORD="")

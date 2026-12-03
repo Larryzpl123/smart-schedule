@@ -184,9 +184,10 @@ probe = textwrap.dedent(f"""
 out = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True)
 h = json.loads(out.stdout.strip().split("\n")[-1])
 
-du = subprocess.run(["du", "-s", "--block-size=1", FAKE],
+# -sk, not --block-size=1: that is GNU only, and macOS's du refused it
+du = subprocess.run(["du", "-sk", FAKE],
                     capture_output=True, text=True).stdout.split()[0]
-du = int(du)
+du = int(du) * 1024
 # du counts the root directory too; home_usage() sums the entries inside it.
 ck(abs(h["total"] - du) < du * 0.05 + 8192,
    f"the total agrees with du to within a rounding error "

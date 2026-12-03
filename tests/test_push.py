@@ -1,5 +1,6 @@
 """Does build_push.py actually protect the live site? Simulate a real deploy."""
 import os
+from ssa_testkit import copy_app
 import json, os, shutil, sqlite3, subprocess, sys, tempfile, zipfile
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
@@ -35,7 +36,7 @@ ck(not any("samples" in n for n in names), "sample PDFs excluded")
 # ---------------------------------------------------------------- guards
 print("\n[guards] does it refuse to ship data?")
 sand = tempfile.mkdtemp(prefix="ssa_push_")
-proj = os.path.join(sand,"proj"); shutil.copytree(APP_DIR,proj,
+proj = os.path.join(sand,"proj"); copy_app(APP_DIR,proj,
     ignore=shutil.ignore_patterns("push","push.zip","__pycache__"))
 open(os.path.join(proj,"schedule.db"),"wb").write(b"fake db")
 r=subprocess.run([PY,"build_push.py"],cwd=proj,capture_output=True,text=True)
@@ -72,7 +73,7 @@ print("\n[deploy] unzip over a live server and see what survives")
 srv  = os.path.join(sand,"home"); code = os.path.join(srv,"schedule-backend")
 data = os.path.join(srv,"data"); os.makedirs(data,exist_ok=True)
 # old code = the ORIGINAL files, before today's changes
-shutil.copytree("/mnt/user-data/uploads/Smart Schedule", code)
+copy_app(APP_DIR, code)        # "old code": any copy of the app will do
 # live server state
 LIVE_SHARED = "@community time = 10:05-10:30\n@dismiss normal = 15:00\n# EDITED BY ADMIN IN THE BROWSER\n"
 open(os.path.join(code,"schedule.txt"),"w",encoding="utf-8").write(LIVE_SHARED)
