@@ -168,6 +168,25 @@ try:
     _, home = get(adm, "/admin")
     ck('id="updatesReady"' not in home, "and the dashboard notice is gone")
 
+    # ---- an insertion keeps its anchor line: it must still count as applied ----
+    anchor = "@finals 06.02 | ALL | Second Paper - 11:00-12:00"
+    upd("2026-01-07-insert.txt", f"""# Add a paper after the second one
+<<<<<<< replace
+{anchor}
+=======
+{anchor}
+@finals 06.03 | ALL | Third Paper - 08:30-10:00
+>>>>>>>
+""")
+    _, page = get(adm, "/admin/shared")
+    _, p = post(adm, "/admin/shared/update", {"name": "2026-01-07-insert.txt", "base": base_of(page)})
+    ck(now().count("Third Paper") == 1 and "Applied" in p, "an insertion (anchor line kept) applies")
+    _, page = get(adm, "/admin/shared")
+    ck(status(page, "2026-01-07-insert.txt") == "Applied",
+       f"and then shows as applied, though its anchor line is still there ({status(page, '2026-01-07-insert.txt')})")
+    _, p = post(adm, "/admin/shared/update", {"name": "2026-01-07-insert.txt", "base": shared_update.fingerprint(now())})
+    ck(now().count("Third Paper") == 1, f"so applying it again does not add the lines twice ({now().count('Third Paper')})")
+
     # ---- a file saved from the textarea has Windows line endings ----
     open(SCHED, "w", encoding="utf-8", newline="").write(want.replace("\n", "\r\n"))
     upd("2026-01-06-crlf.txt", """# After a textarea save

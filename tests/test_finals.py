@@ -9,7 +9,7 @@ way round (History Wed afternoon, English Thu morning). Finals days are not
 cycle days, the student's classes are not drawn on them, and the days before
 them are untouched."""
 import os, subprocess, sys, tempfile, time
-from ssa_testkit import CHROMIUM, ready, wait_up
+from ssa_testkit import CHROMIUM, ready, renders, settle, wait_up
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir))
@@ -129,6 +129,39 @@ try:
            and cols.get("Tech") and cols.get("Science")
            and cols.get("English") == cols.get("Playwriting") and len({cols.get("History"), cols.get("Math"), cols.get("English")}) == 3,
            f"finals take their subject's class colour ({cols})")
+        # ---- Spring 2027: PREDICTED (patch 68), until the school announces it ----
+        sp = {}
+        for form in ("27 - Junior", "29 - Freshman"):
+            pg = b.new_page(viewport={"width": 1280, "height": 1000})
+            pg.on("pageerror", lambda e: errs.append(str(e)))
+            pg.clock.install(time="2027-05-05T14:00:00Z")
+            pg.goto(BASE + "/local/app")
+            pg.evaluate("s=>{localStorage.setItem('ssa-local-schedule',s);localStorage.setItem('ssa-days','7');"
+                        "localStorage.setItem('ssa-local-install','off');"
+                        "localStorage.setItem('ssa-local-remind','off');}", student(form).replace("@term Fall 2026 = 08.25-01.15", "@term Spring 2027 = 01.19-06.30"))
+            pg.reload()
+            ready(pg)
+            sp[form] = {k: pg.evaluate(DAY, k) for k in ("2027-05-05", "2027-05-06", "2027-05-07")}
+            sp[form]["label"] = pg.evaluate("() => (DAYMAP['2027-05-06'] || {}).name || ''")
+            _n = renders(pg)                      # Monday May 10 is in the next week
+            pg.click("#nextWk")
+            settle(pg, _n)
+            sp[form]["2027-05-10"] = pg.evaluate(DAY, "2027-05-10")
+            pg.close()
+        u = sp["27 - Junior"]
+        ck(all(u[k]["info"] and u[k]["info"]["type"] == "finals" for k in ("2027-05-06", "2027-05-07", "2027-05-10")),
+           "spring 2027: May 6, 7 and 10 are finals days (the three school days before the May 11 Evaluation Day)")
+        ck("predicted" in u["label"].lower(), f"and they say they are predicted ({u['label']!r})")
+        ck(u["2027-05-05"]["info"]["cycle"] and len(u["2027-05-05"]["blocks"]) >= 1, "May 5 is still an ordinary class day")
+        want = {"2027-05-06": [("History Assessment", "08:30"), ("Art Assessment", "11:00"), ("Math Assessment", "13:30")],
+                "2027-05-07": [("English Assessment", "08:30"), ("Computer Science Assessment", "11:00"), ("World Language Assessment", "13:30")],
+                "2027-05-10": [("Science Assessment", "08:30"), ("Tech & Design Assessment", "11:00"), ("Conflict / Make-up", "13:30")]}
+        for k, papers in want.items():
+            ck(all(has(u[k], n, t) for n, t in papers) and len(u[k]["blocks"]) == 3,
+               f"spring 2027, upper former, {k}: {u[k]['blocks']}")
+        l = sp["29 - Freshman"]
+        ck(has(l["2027-05-06"], "English Assessment", "08:30") and has(l["2027-05-07"], "History Assessment", "08:30"),
+           "spring 2027, 9th grade: English and History the other way round")
         ck(not errs, f"no page errors: {errs}")
         b.close()
 except ImportError:

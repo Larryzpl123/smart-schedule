@@ -112,7 +112,15 @@ def plan(update_text, current_text):
         return dict(title=title, status="broken", reasons=[err], result=None, diff=[])
     cur = (current_text or "").replace("\r\n", "\n")
     lines = cur.split("\n")
-    done = [not _find(lines, old) and (not new or _find(lines, new)) for old, new in hunks]
+    def done_(old, new):
+        if not new:                      # a deletion: done once the old lines are gone
+            return not _find(lines, old)
+        if not _find(lines, new):
+            return False
+        # an insertion keeps its anchor (the old lines are inside the new
+        # ones), so the old lines still being there does not mean "not done"
+        return not _find(lines, old) or bool(_find(new, old))
+    done = [done_(old, new) for old, new in hunks]
     if all(done):
         return dict(title=title, status="applied", reasons=[], result=None, diff=[])
 

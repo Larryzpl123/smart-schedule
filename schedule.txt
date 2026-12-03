@@ -71,6 +71,20 @@
 @finals 12.18 | ALL | World Language Assessment - 08:30-10:00
 @finals 12.18 | ALL | Computer Science Assessment - 11:00-12:30
 @finals 12.18 | ALL | Conflict / Make-up - 13:30-15:00
+# Spring 2027 -- PREDICTED, not announced yet (HANDOFF patch 68). The last day's
+# 8:30 rotates WL -> Science -> Math; the rest follows Spring 2025 / 2026.
+# Replace with the school's email when it comes.
+@finals 05.06 | 11,12 | History Assessment - 08:30-10:00
+@finals 05.06 | 9,10 | English Assessment - 08:30-10:00
+@finals 05.06 | ALL | Art Assessment - 11:00-12:30
+@finals 05.06 | ALL | Math Assessment - 13:30-15:00
+@finals 05.07 | 11,12 | English Assessment - 08:30-10:00
+@finals 05.07 | 9,10 | History Assessment - 08:30-10:00
+@finals 05.07 | ALL | Computer Science Assessment - 11:00-12:30
+@finals 05.07 | ALL | World Language Assessment - 13:30-15:00
+@finals 05.10 | ALL | Science Assessment - 08:30-10:00
+@finals 05.10 | ALL | Tech & Design Assessment - 11:00-12:30
+@finals 05.10 | ALL | Conflict / Make-up - 13:30-15:00
 
 # ---- Semester date ranges (shared by everyone; students pick from these) ----
 # @semester YEAR | Fall|Spring | MM.DD-MM.DD
