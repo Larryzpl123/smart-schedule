@@ -4806,7 +4806,13 @@ document.getElementById("dlgGo").onclick=async()=>{
   if(VIEW==="month")monthRef=new Date(Y,M,1);
   dlg.close();await ensureYearFor(weekStart);render();};
 
-init();
+/* For the test suite: it waits on these instead of sleeping (tests/ssa_testkit.py).
+   renders counts finished render() calls; ready says init() is done. Inert
+   otherwise -- nothing in the page reads them. */
+window.__ssa={renders:0,ready:false};
+{const renderImpl=render;
+ render=function(){const out=renderImpl.apply(this,arguments);window.__ssa.renders++;return out;};}
+init().then(()=>{window.__ssa.ready=true;});
 </script>
 </body>
 </html>

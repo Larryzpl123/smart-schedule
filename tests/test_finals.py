@@ -9,6 +9,7 @@ way round (History Wed afternoon, English Thu morning). Finals days are not
 cycle days, the student's classes are not drawn on them, and the days before
 them are untouched."""
 import os, subprocess, sys, tempfile, time
+from ssa_testkit import ready, wait_up
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir))
@@ -24,7 +25,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
 srv = subprocess.Popen(
     [sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
     cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 FAIL = []
 def ck(c, l):
@@ -73,7 +74,7 @@ try:
                         "localStorage.setItem('ssa-local-remind','off');}", student(form))
             pg.reload()
             pg.wait_for_selector("#gbody .col", timeout=8000)
-            pg.wait_for_timeout(400)
+            ready(pg)
             res[form] = {k: pg.evaluate(DAY, k) for k in
                          ("2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18")}
             if form == "27 - Junior":

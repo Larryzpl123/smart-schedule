@@ -6,6 +6,7 @@
   3. homework markers were nearly invisible.
 """
 import os, shutil, subprocess, sys, tempfile, time
+from ssa_testkit import ready, wait_up
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
 # run from a checkout on any machine; override with SSA_APP if it is elsewhere.
@@ -29,7 +30,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
 srv = subprocess.Popen(
     [sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
     cwd=APP, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 FAIL = []
 def ck(c, l):
@@ -82,7 +83,7 @@ try:
         pg.clock.install(time="2027-05-12T15:00:00Z")
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col")
-        pg.wait_for_timeout(500)
+        ready(pg)
         wed = pg.evaluate("""() => {
             const cols = document.querySelectorAll('#gbody .col');
             // Wed 2027-05-12 is the third column of that week
@@ -100,7 +101,7 @@ try:
         pg.clock.install(time="2027-06-03T15:00:00Z")
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col")
-        pg.wait_for_timeout(500)
+        ready(pg)
         head = pg.evaluate("""() => {
             const cells = document.querySelectorAll('.dcell');
             const out = [];
@@ -126,7 +127,7 @@ try:
         pg.clock.install(time="2027-01-20T17:00:00Z")
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col")
-        pg.wait_for_timeout(500)
+        ready(pg)
         day = pg.evaluate("""() => {
             const cols = document.querySelectorAll('#gbody .col');
             const cells = document.querySelectorAll('.dcell');
@@ -146,7 +147,7 @@ try:
         pg.wait_for_load_state()
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col")
-        pg.wait_for_timeout(500)
+        ready(pg)
         chips = pg.evaluate("""() => Array.from(document.querySelectorAll('#gbody .hw')).map(e => {
             const cs = getComputedStyle(e);
             return {text: e.textContent, bg: cs.backgroundColor, color: cs.color,

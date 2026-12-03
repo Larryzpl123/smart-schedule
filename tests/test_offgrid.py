@@ -8,6 +8,7 @@ An event made by double-clicking can be 32 minutes long, or start at 16:03.
 And the browser's "things you typed before" list must not pop up over the
 name boxes (autocomplete=off)."""
 import os, re, subprocess, sys, tempfile, time
+from ssa_testkit import ready, renders, settle, wait_up
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir))
@@ -23,7 +24,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
 srv = subprocess.Popen(
     [sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
     cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 FAIL = []
 def ck(c, l):
@@ -123,14 +124,15 @@ try:
         # ---------------- the quick editor on the schedule page ----------------
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col", timeout=8000)
-        pg.wait_for_timeout(300)
+        ready(pg)
         pg.evaluate("openEdit('event','2026-11-13 - Odd one - 16:03-16:35 - pink')")
         pg.wait_for_timeout(200)
         ck(pg.input_value("#qStart") == "16:03" and pg.input_value("#qDur") == "32",
            f"the quick editor opens at 16:03 for 32 min ({pg.input_value('#qStart')}, {pg.input_value('#qDur')})")
         pg.fill("#qName", "Odd one, edited")
+        _n = renders(pg)
         pg.click("#qSave")
-        pg.wait_for_timeout(600)
+        settle(pg, _n)
         ck("@event 2026-11-13 - Odd one, edited - 16:03-16:35 - pink" in mine(),
            "saving it keeps 16:03-16:35 (it used to jump to the first time in the list)")
         pg.evaluate("document.getElementById('qDur').value='33'")

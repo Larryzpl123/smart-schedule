@@ -5,6 +5,7 @@ operations, the same operations in local mode (and that the two agree), the
 quick dialog, the click menu, the grid, the list and its search, the /edit
 form round trip, and that a note is text, never markup."""
 import json, os, subprocess, sys, tempfile, time
+from ssa_testkit import ready, renders, settle, wait_up
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir))
@@ -20,7 +21,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
 srv = subprocess.Popen(
     [sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
     cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 FAIL = []
 def ck(c, l):
@@ -118,7 +119,7 @@ try:
         # ---------------- the parser ----------------
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col", timeout=8000)
-        pg.wait_for_timeout(400)
+        ready(pg)
         parsed = pg.evaluate("""() => ({
             ev: STU.events.map(e => [e.name, e.note || null]),
             hw: STU.hw.map(h => [h.name, h.note || null]),
@@ -173,8 +174,9 @@ try:
         pg.wait_for_timeout(250)
         ck(pg.input_value("#qNote") == "bring the insurance card", "the editor opens with the note in it")
         pg.fill("#qNote", "bring the insurance card\nand the referral")
+        _n = renders(pg)
         pg.click("#qSave")
-        pg.wait_for_timeout(600)
+        settle(pg, _n)
         t = mine()
         ck("@event 2026-09-10 - Dentist - 15:30-16:30 - gray\n  > bring the insurance card\n  > and the referral" in t,
            "saving from the editor writes the note back as '>' lines under the item")
@@ -184,8 +186,9 @@ try:
         ck(pg.input_value("#qNote") == "", "a NEW item starts with an empty note (not the last one's)")
         pg.fill("#qName", "Call home")
         pg.fill("#qNote", "Sunday plans")
+        _n = renders(pg)
         pg.click("#qSave")
-        pg.wait_for_timeout(600)
+        settle(pg, _n)
         t = mine()
         ck("- Call home - 19:00-19:30 - gray\n  > Sunday plans" in t, "adding with a note writes it")
         ck("Club fair - 16:45-17:15 - pink\n@event" in t or "Club fair - 16:45-17:15 - pink\n" in t,
@@ -196,7 +199,7 @@ try:
         # delete + undo brings the note back
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col", timeout=8000)
-        pg.wait_for_timeout(300)
+        ready(pg)
         pg.evaluate("quickDelete('event','2026-09-10 - Dentist - 15:30-16:30 - gray','Dentist')")
         pg.wait_for_timeout(600)
         t = mine()
@@ -327,7 +330,7 @@ try:
         save_text(SEED.replace("bring the insurance card", '<img src=x onerror="window.__pwn=1">'))
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col", timeout=8000)
-        pg.wait_for_timeout(400)
+        ready(pg)
         pg.locator("#gbody .block:not(.dayfull)", has_text="Dentist").first.click()
         pg.wait_for_timeout(200)
         pg.evaluate("VIEW='list'; render()")

@@ -2,6 +2,7 @@
 hidden, and hovering brings it all back. Checked on the Convocation day,
 where 25-minute blocks are the tightest case."""
 import os, subprocess, sys, tempfile, time
+from ssa_testkit import ready, wait_up
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
 # run from a checkout on any machine; override with SSA_APP if it is elsewhere.
@@ -20,7 +21,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
 srv = subprocess.Popen(
     [sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
     cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 FAIL = []
 def ck(c, l):
@@ -140,7 +141,7 @@ try:
         # ---- Convocation day: eight 25-minute blocks ----
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col", timeout=8000)
-        pg.wait_for_timeout(250)
+        ready(pg)
 
         bad = pg.evaluate(MEASURE)
         ck(not bad, f"nothing is left half-cut on Convocation day ({bad[:3]})")
@@ -180,7 +181,7 @@ try:
         pg.clock.install(time="2026-09-08T16:00:00Z")
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col", timeout=8000)
-        pg.wait_for_timeout(250)
+        ready(pg)
         bad2 = pg.evaluate(MEASURE)
         ck(not bad2, f"nothing half-cut on a normal school day either ({bad2[:3]})")
         vis = pg.evaluate("""() => {
@@ -226,7 +227,7 @@ try:
         pg.wait_for_load_state()
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col", timeout=8000)
-        pg.wait_for_timeout(300)
+        ready(pg)
         NAMES = {"Fair right after": "fair", "Lone ten": "lone", "Gap ten": "gap",
                  "After gap": "after", "Chain one": "ch1", "Chain two": "ch2",
                  "Chain three": "ch3", "Clash one": "c1", "Clash two": "c2"}

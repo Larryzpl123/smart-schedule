@@ -1,6 +1,7 @@
 """⑦ Importing a PDF must MERGE into the existing schedule, not replace it.
 Driven through the real /edit/import-pdf route with a real PDF."""
 import os, json, subprocess, sys, tempfile, time
+from ssa_testkit import wait_up
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
 # run from a checkout on any machine; override with SSA_APP if it is elsewhere.
@@ -31,7 +32,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
 srv = subprocess.Popen(
     [sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
     cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 FAIL = []
 def ck(c, l):

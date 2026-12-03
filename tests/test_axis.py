@@ -9,6 +9,7 @@ back when they remove it. A floor and a ceiling stop one 2am entry from
 squashing the school day into nothing.
 """
 import os, subprocess, sys, tempfile, time
+from ssa_testkit import ready, wait_up
 import urllib.request, urllib.parse, http.cookiejar
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
@@ -27,7 +28,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
 srv = subprocess.Popen(
     [sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
     cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 FAIL = []
 def ck(c, l):
@@ -79,7 +80,7 @@ try:
         def axis():
             pg.goto(BASE + "/app")
             pg.wait_for_selector("#gbody .col")
-            pg.wait_for_timeout(800)
+            ready(pg)
             return pg.evaluate("""() => {
                 const ticks = [...document.querySelectorAll('#gbody .axis .tick')]
                     .map(t => t.textContent.trim());
@@ -146,7 +147,7 @@ try:
         save(BASE_SCHED + "@event Wed - Orchestra - 19:00-20:15 - purple\n")
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col")
-        pg.wait_for_timeout(800)
+        ready(pg)
         bar = pg.evaluate("""() => {
             const bar = document.querySelector('#gbody .nowbar');
             if (!bar) return null;
@@ -164,7 +165,7 @@ try:
         # ---- the duration box fits three digits ----------------------------
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col")
-        pg.wait_for_timeout(600)
+        ready(pg)
         pg.evaluate("""() => {
             const col = document.querySelectorAll('#gbody .col')[0];
             const r = col.getBoundingClientRect();

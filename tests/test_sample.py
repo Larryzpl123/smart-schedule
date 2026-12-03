@@ -11,6 +11,7 @@ The department colours are not invented here; pdf_import.SSA_SUBJECT_FILLS is
 the measured ground truth, read off the real PDF's cell fills.
 """
 import os, subprocess, sys, tempfile, time
+from ssa_testkit import ready, wait_up
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
 # run from a checkout on any machine; override with SSA_APP if it is elsewhere.
@@ -33,7 +34,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
 srv = subprocess.Popen(
     [sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
     cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 FAIL = []
 def ck(c, l):
@@ -166,7 +167,7 @@ try:
             pg.clock.install(time=instant)
             pg.goto(BASE + "/sample")
             pg.wait_for_selector("#gbody .col")
-            pg.wait_for_timeout(700)
+            ready(pg)
             body = pg.text_content("#gbody")
             ck("Piano lesson" in body, f"the repeating event shows on {human}")
             ck("Meet Ms. Rivera" in body, f"the one-off meeting shows on {human}")
@@ -178,7 +179,7 @@ try:
         pg.clock.install(time="2026-09-09T15:00:00Z")
         pg.goto(BASE + "/sample")
         pg.wait_for_selector("#gbody .col")
-        pg.wait_for_timeout(600)
+        ready(pg)
         chem = pg.evaluate("""() => {
             const b = [...document.querySelectorAll('#gbody .block')]
                 .find(e => (e.textContent||'').includes('Organic Chem'));

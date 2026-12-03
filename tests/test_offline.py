@@ -7,6 +7,7 @@ a calendar change made on the server comes through by itself. The account
 app is never cached. And local mode has no 200-event ceiling -- only the
 browser-storage one."""
 import http.cookiejar, os, subprocess, sys, tempfile, time, urllib.parse, urllib.request
+from ssa_testkit import ready, wait_up
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir))
@@ -22,7 +23,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
 srv = subprocess.Popen(
     [sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
     cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 FAIL = []
 def ck(c, l):
@@ -101,7 +102,7 @@ try:
         ctx.set_offline(True)
         pg.reload()
         pg.wait_for_selector("#gbody .col", timeout=8000)
-        pg.wait_for_timeout(300)
+        ready(pg)
         ck(pg.evaluate(THU) == "Day 3", f"offline: the app opens, with the right cycle day ({pg.evaluate(THU)})")
         ck(pg.locator("#gbody .block", has_text="Dentist").count() > 0
            and pg.locator("#gbody .block", has_text="Game Design").count() > 0,
@@ -129,7 +130,7 @@ try:
 
         pg.goto(BASE + "/local/app")
         pg.wait_for_selector("#gbody .col", timeout=8000)
-        pg.wait_for_timeout(300)
+        ready(pg)
         ck(pg.locator("#gbody .block", has_text="Offline edit").count() > 0, "back in the app, offline, the edit is there")
 
         # ---------------- online again: the server's change comes through ----------------
@@ -137,14 +138,14 @@ try:
         admin_anchor("2026-10-29", "7")
         pg.reload()
         pg.wait_for_selector("#gbody .col", timeout=8000)
-        pg.wait_for_timeout(300)
+        ready(pg)
         ck(pg.evaluate(THU) == "Day 7", f"online: a calendar change made on the server shows straight away ({pg.evaluate(THU)})")
         st = pg.text_content("#status") or ""
         ck("Offline" not in st, f"and it no longer says offline ({st!r})")
         ctx.set_offline(True)
         pg.reload()
         pg.wait_for_selector("#gbody .col", timeout=8000)
-        pg.wait_for_timeout(300)
+        ready(pg)
         ck(pg.evaluate(THU) == "Day 7", f"...and the saved copy was updated with it ({pg.evaluate(THU)})")
         ctx.set_offline(False)
 
@@ -188,7 +189,7 @@ try:
         ap.click('button[type=submit]')
         ap.wait_for_load_state()
         ap.goto(BASE + "/app")
-        ap.wait_for_timeout(1200)
+        ready(ap)
         ap.reload()
         ap.wait_for_timeout(1200)
         cached = ap.evaluate(CACHED)
@@ -209,7 +210,7 @@ try:
             ap.click('button[type=submit]')
         ap.goto(BASE + "/app")
         ap.wait_for_selector("#gbody .col", timeout=8000)
-        ap.wait_for_timeout(500)
+        ready(ap)
         ck(ap.locator("#setBtn").count() == 0, "no gear button on the schedule page")
         ap.goto(BASE + "/edit#device")
         ap.wait_for_timeout(600)
@@ -230,7 +231,7 @@ try:
         ctx.set_offline(False)
         ap.goto(BASE + "/app")
         ap.wait_for_selector("#gbody .col", timeout=8000)
-        ap.wait_for_timeout(400)
+        ready(ap)
 
         # turn it on
         ap.goto(BASE + "/edit#device")
@@ -250,12 +251,12 @@ try:
            f"and it says so ({ap.text_content('#devOfflineState')!r})")
         ap.goto(BASE + "/app")
         ap.wait_for_selector("#gbody .col", timeout=8000)
-        ap.wait_for_timeout(400)
+        ready(ap)
 
         ctx.set_offline(True)
         ap.reload()
         ap.wait_for_selector("#gbody .col", timeout=8000)
-        ap.wait_for_timeout(400)
+        ready(ap)
         ck(ap.locator("#gbody .block", has_text="Dentist").count() > 0 and ap.evaluate(THU) == "Day 7",
            "offline: the account app opens with my schedule and the right cycle day")
         st = ap.text_content("#status") or ""
@@ -267,7 +268,7 @@ try:
 
         # an expired login must not become "your schedule, offline"
         ctx.clear_cookies()
-        ap.goto(BASE + "/app")
+        ap.goto(BASE + "/app")             # redirects to /login: not the app, so no ready()
         ap.wait_for_timeout(800)
         # the data request is the one that FOLLOWS the redirect (navigations do not)
         ap.evaluate("fetch('/api/my-schedule', {cache: 'no-store'}).then(r => r.text())")
@@ -288,7 +289,7 @@ try:
         ap.click('button[type=submit]')
         ap.wait_for_load_state()
         ap.goto(BASE + "/app")
-        ap.wait_for_timeout(1500)
+        ready(ap)
         ck(not has_acct(ap), "a different account logging in on this browser deletes the last one's copy")
 
         # log back in as Jane, switch on, then log out
@@ -300,7 +301,7 @@ try:
         ap.wait_for_load_state()
         ap.goto(BASE + "/app")
         ap.wait_for_selector("#gbody .col", timeout=8000)
-        ap.wait_for_timeout(400)
+        ready(ap)
         ap.goto(BASE + "/edit#device"); ap.wait_for_timeout(400)
         ap.check("#devOffline"); ap.wait_for_timeout(1200)
         ck(has_acct(ap), "(on again)")
@@ -314,7 +315,7 @@ try:
         ap.wait_for_load_state()
         ap.goto(BASE + "/app")
         ap.wait_for_selector("#gbody .col", timeout=8000)
-        ap.wait_for_timeout(400)
+        ready(ap)
         ap.goto(BASE + "/edit#device"); ap.wait_for_timeout(400)
         ap.check("#devOffline"); ap.wait_for_timeout(1200)
         ap.uncheck("#devOffline"); ap.wait_for_timeout(1200)

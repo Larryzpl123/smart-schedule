@@ -5,6 +5,7 @@ the moment window.print() is called, and real PDFs from Chromium's print
 pipeline (one landscape Letter page) -- and that the screen is put back
 exactly as it was afterwards. Both an account and local mode."""
 import os, re, subprocess, sys, tempfile, time
+from ssa_testkit import ready, wait_up
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir))
@@ -20,7 +21,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
 srv = subprocess.Popen(
     [sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
     cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 FAIL = []
 def ck(c, l):
@@ -105,7 +106,7 @@ try:
 
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col", timeout=8000)
-        pg.wait_for_timeout(400)
+        ready(pg)
         pg.evaluate(HOOK)
 
         def run(what, layout, notes=True, theme="light"):
@@ -285,7 +286,7 @@ try:
             pg.click('button[type=submit]')
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col", timeout=8000)
-        pg.wait_for_timeout(300)
+        ready(pg)
         pg.evaluate(HOOK)
         s = run("mine", "table")
         ck(s["imgs"] == 0 and not pg.evaluate("window.__pwn||0") and "<img" in s["table"],
@@ -301,7 +302,7 @@ try:
                     "localStorage.setItem('ssa-local-remind','off');}", SEED)
         lp.reload()
         lp.wait_for_selector("#gbody .col", timeout=8000)
-        lp.wait_for_timeout(400)
+        ready(lp)
         lp.evaluate(HOOK)
         lp.click("#printBtn")
         lp.wait_for_timeout(150)

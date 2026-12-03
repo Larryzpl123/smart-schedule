@@ -11,6 +11,7 @@ that appear twice, a result that would break the timetable, a broken update
 file, a stale preview, a path outside the folder, not being logged in, and
 applying twice."""
 import os, re, shutil, subprocess, sys, tempfile, time, glob
+from ssa_testkit import wait_up
 import urllib.request, urllib.parse, http.cookiejar, html
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
@@ -96,7 +97,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS", "ADMIN_EMAIL"):
     env.pop(k, None)
 srv = subprocess.Popen([sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
                        cwd=CODE, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 B = "http://127.0.0.1:" + PORT
 
 def opener():

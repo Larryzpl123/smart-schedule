@@ -6,6 +6,7 @@ context to Asia/Shanghai and picks a real UTC instant that is Wed evening in
 Pittsburgh but already Thu morning in Shanghai -- exactly the failure mode
 Larry described ("变成周五")."""
 import os, subprocess, sys, tempfile, time
+from ssa_testkit import wait_up
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
 # run from a checkout on any machine; override with SSA_APP if it is elsewhere.
@@ -23,7 +24,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
 srv = subprocess.Popen(
     [sys.executable, "-c", "import app; app.app.run(port=5126, debug=False)"],
     cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(5126)
 
 FAIL = []
 def ck(c, l):

@@ -7,6 +7,7 @@ This one makes the gestures: double-click empty grid -> new event (with a
 note), double-click it -> edit, double-click a class -> homework. And the
 sample page stays read-only."""
 import os, subprocess, sys, tempfile, time
+from ssa_testkit import ready, renders, settle, wait_up
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir))
@@ -22,7 +23,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
 srv = subprocess.Popen(
     [sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
     cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 FAIL = []
 def ck(c, l):
@@ -62,7 +63,7 @@ try:
                     "localStorage.setItem('ssa-local-remind','off');}", SEED)
         pg.reload()
         pg.wait_for_selector("#gbody .col", timeout=8000)
-        pg.wait_for_timeout(400)
+        ready(pg)
         saved = lambda: pg.evaluate("localStorage.getItem('ssa-local-schedule')") or ""
 
         # ---- double-click empty grid: a new event ----
@@ -76,8 +77,9 @@ try:
         ck("Log in" not in st, "and does not say 'Log in first'")
         pg.fill("#qName", "Piano")
         pg.fill("#qNote", "bring the Bach")
+        _n = renders(pg)
         pg.click("#qSave")
-        pg.wait_for_timeout(500)
+        settle(pg, _n)
         s = saved()
         ck("- Piano - " in s and "  > bring the Bach" in s, "it is added to this browser, note and all")
         ck(pg.locator("#gbody .block", has_text="Piano").count() > 0, "and drawn")
@@ -89,8 +91,9 @@ try:
            "double-clicking it opens the editor")
         ck(pg.input_value("#qNote") == "bring the Bach", "with its note")
         pg.fill("#qName", "Piano lesson")
+        _n = renders(pg)
         pg.click("#qSave")
-        pg.wait_for_timeout(500)
+        settle(pg, _n)
         s = saved()
         ck("- Piano lesson - " in s and "- Piano - " not in s, "editing saves to this browser")
 
@@ -112,8 +115,9 @@ try:
            and cname in (pg.text_content("#qTitle") or ""),
            f"double-clicking a class opens homework for it ({pg.text_content('#qTitle')!r})")
         pg.fill("#qName", "Read ch.4")
+        _n = renders(pg)
         pg.click("#qSave")
-        pg.wait_for_timeout(500)
+        settle(pg, _n)
         ck("@hw " in saved() and "Read ch.4 - 2026-11-17" in saved(), "and the homework is added")
 
         # ---- a name with " - " in it (the field separator) ----
@@ -121,8 +125,9 @@ try:
         pg.mouse.dblclick(box["x"] + box["width"] / 2, box["y"] + box["height"] - 25)
         pg.wait_for_timeout(300)
         pg.fill("#qName", "Case Western - check email/portal")
+        _n = renders(pg)
         pg.click("#qSave")
-        pg.wait_for_timeout(500)
+        settle(pg, _n)
         s = saved()
         ck("- Case Western \u2013 check email/portal - " in s,
            f"a name typed with ' - ' is saved with an en dash, not split into fields "
@@ -146,7 +151,7 @@ try:
         sp = b.new_page(viewport={"width": 1280, "height": 1000})
         sp.goto(BASE + "/sample")
         sp.wait_for_selector("#gbody .col", timeout=8000)
-        sp.wait_for_timeout(400)
+        ready(sp)
         c2 = sp.locator("#gbody .col").first.bounding_box()
         sp.mouse.dblclick(c2["x"] + c2["width"] / 2, c2["y"] + c2["height"] - 25)
         sp.wait_for_timeout(300)

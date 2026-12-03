@@ -7,6 +7,7 @@ the whole edit form. So the gesture opens a small editor and Delete is a
 button inside it.
 """
 import os, json, subprocess, sys, tempfile, time
+from ssa_testkit import ready, renders, settle, wait_up
 import urllib.request, urllib.parse, urllib.error, http.cookiejar
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
@@ -25,7 +26,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
 srv = subprocess.Popen(
     [sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
     cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 FAIL = []
 def ck(c, l):
@@ -110,7 +111,7 @@ try:
         pg.wait_for_load_state()
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col")
-        pg.wait_for_timeout(700)
+        ready(pg)
 
         def dbl(name):
             pg.evaluate("""(n) => {
@@ -135,8 +136,9 @@ try:
         pg.fill("#qName", "Piano with Mr. K")
         pg.select_option("#qStart", "16:30")
         pg.select_option("#qColor", "purple")
+        _n = renders(pg)
         pg.click("#qSave")
-        pg.wait_for_timeout(900)
+        settle(pg, _n)
         txt = mine()
         ck("@event Mon,Wed - Piano with Mr. K - 16:30-17:30 - 08.25-06.30 - purple" in txt,
            f"saving rewrites that one line and keeps its shape: "
@@ -145,7 +147,7 @@ try:
 
         # ---- a one-off can move day -------------------------------------
         pg.goto(BASE + "/app")
-        pg.wait_for_timeout(700)
+        ready(pg)
         pg.evaluate("() => { for (let i=0;i<0;i++) nextWk.click(); }")
         dbl("Dentist")
         # the dialog now carries the same shapes /edit does, so a one-off's
@@ -155,13 +157,14 @@ try:
         ck(pg.input_value("#qOnDate") == "2026-09-10",
            f"set to the day it is on ({pg.input_value('#qOnDate')!r})")
         pg.fill("#qOnDate", "2026-09-11")
+        _n = renders(pg)
         pg.click("#qSave")
-        pg.wait_for_timeout(900)
+        settle(pg, _n)
         ck("2026-09-11 - Dentist" in mine(), "and moving it works")
 
         # ---- homework: same gesture, same editor -------------------------
         pg.goto(BASE + "/app")
-        pg.wait_for_timeout(800)
+        ready(pg)
         pg.evaluate("""() => {
             const h = [...document.querySelectorAll('#gbody .hw')]
                 .find(e => e.textContent.includes('Sources'));
@@ -173,8 +176,9 @@ try:
         ck(pg.is_visible("#qPerRow"), "with the class it hangs on")
         ck(pg.input_value("#qPer") == "E", f"set to E ({pg.input_value('#qPer')!r})")
         pg.select_option("#qPer", "A")
+        _n = renders(pg)
         pg.click("#qSave")
-        pg.wait_for_timeout(900)
+        settle(pg, _n)
         txt = mine()
         ck("@hw A - before - Sources - 2026-09-11 - US History Paper" in txt,
            f"moving it to another class keeps it attached to its project: "
@@ -182,7 +186,7 @@ try:
 
         # ---- and Delete still exists, one deliberate click deeper --------
         pg.goto(BASE + "/app")
-        pg.wait_for_timeout(800)
+        ready(pg)
         pg.on("dialog", lambda d: d.accept())
         dbl("Dentist")
         pg.click("#qDelete")
@@ -200,7 +204,7 @@ try:
             "newline": "E - before - Sources - 2026-09-11 - US History Paper"})
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col")
-        pg.wait_for_timeout(900)
+        ready(pg)
         pg.evaluate("""() => {
             const b = [...document.querySelectorAll('#gbody .block')]
                 .find(e => (e.querySelector('.bname')||{}).textContent.includes('Piano'));
@@ -270,7 +274,7 @@ try:
         # them poorer, reads as a missing feature.
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col")
-        pg.wait_for_timeout(700)
+        ready(pg)
         pg.evaluate("""() => {
             const col = document.querySelectorAll('#gbody .col')[1];
             const r = col.getBoundingClientRect();
@@ -301,8 +305,9 @@ try:
         pg.fill("#qFrom", "2024-09-01")
         pg.fill("#qTo", "2024-11-30")
         pg.select_option("#qColor", "teal")
+        _n = renders(pg)
         pg.click("#qSave")
-        pg.wait_for_timeout(900)
+        settle(pg, _n)
         txt = mine()
         ck("@event Tue,Thu - Robotics build - 16:00-17:20 - 09.01-11.30 - teal" in txt,
            f"the popup writes the full line: "
@@ -310,7 +315,7 @@ try:
 
         # and it reads that back into the same widgets
         pg.goto(BASE + "/app")
-        pg.wait_for_timeout(800)
+        ready(pg)
         dbl("Robotics build")
         ck(pg.input_value("#qMode") == "weekly", "reopening it says weekly")
         picked = pg.eval_on_selector_all("#qShape .qDow",
@@ -326,8 +331,9 @@ try:
         pg.wait_for_timeout(300)
         pg.select_option("#qNth", "1")
         pg.select_option("#qNthDow", "Thu")
+        _n = renders(pg)
         pg.click("#qSave")
-        pg.wait_for_timeout(900)
+        settle(pg, _n)
         ck("@event monthly Thu#1 - Robotics build" in mine(),
            f"a weekly event can become a monthly one: "
            f"{[l for l in mine().split(chr(10)) if 'Robotics' in l]}")
@@ -339,7 +345,7 @@ try:
         # Monthly (weekday), nth=1, Tue.)
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col")
-        pg.wait_for_timeout(700)
+        ready(pg)
         pg.evaluate("""() => {
             const col = document.querySelectorAll('#gbody .col')[0];
             const r = col.getBoundingClientRect();
@@ -356,8 +362,9 @@ try:
         pg.fill("#qEveryFrom", "2026-09-09")
         pg.select_option("#qStart", "19:00")
         pg.fill("#qDur", "15")
+        _n = renders(pg)
         pg.click("#qSave")
-        pg.wait_for_timeout(900)
+        settle(pg, _n)
         ck("@event every 14 from 2026-09-09 - Renew hosting - 19:00-19:15" in mine(),
            f"and writes it: {[l for l in mine().split(chr(10)) if 'Renew' in l]}")
 
@@ -376,7 +383,7 @@ try:
 
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col")
-        pg.wait_for_timeout(700)
+        ready(pg)
         # every 14 days from a Wednesday, so every occurrence is a Wednesday
         # and the 5-day grid can show it
         ck(onDay("2026-09-09") is True, "it lands on the anchor day")
@@ -405,7 +412,7 @@ try:
         # is how you get 12:30 AM meaning noon.
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col")
-        pg.wait_for_timeout(700)
+        ready(pg)
         def qtimes():
             return pg.evaluate("""() => {
                 const st = document.getElementById('qStart');
@@ -414,8 +421,9 @@ try:
                         values: o.map(x => x.value),
                         is12: IS12};
             }""")
+        _n = renders(pg)
         pg.click('#fmtSeg button[data-f="12h"]')
-        pg.wait_for_timeout(400)
+        settle(pg, _n)
         t12 = qtimes()
         ck("5:30 PM" in t12["labels"] and "17:30" not in t12["labels"],
            f"in 12-hour mode the list reads 5:30 PM, not 17:30 "
@@ -426,8 +434,9 @@ try:
            "but the VALUE is still 24-hour: that is what goes into the line, "
            "and it must not depend on what the reader is looking at")
 
+        _n = renders(pg)
         pg.click('#fmtSeg button[data-f="24h"]')
-        pg.wait_for_timeout(400)
+        settle(pg, _n)
         t24 = qtimes()
         ck("17:30" in t24["labels"] and "5:30 PM" not in t24["labels"],
            f"switching to 24-hour relabels the same list ({t24['labels'][-6:]})")
@@ -435,8 +444,9 @@ try:
            "and changes not one value")
 
         # a selection survives the relabel
+        _n = renders(pg)
         pg.click('#fmtSeg button[data-f="12h"]')
-        pg.wait_for_timeout(300)
+        settle(pg, _n)
         kept = pg.evaluate("""() => {
             const st = document.getElementById('qStart');
             st.value = '16:00';

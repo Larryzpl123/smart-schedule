@@ -1,5 +1,6 @@
 """Cycle days must match the SSA Daily WALK, and the admin anchor tool must work."""
 import os, re, shutil, signal, subprocess, sys, tempfile, time
+from ssa_testkit import ready
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
 # run from a checkout on any machine; override with SSA_APP if it is elsewhere.
@@ -39,7 +40,7 @@ try:
         pg.click("#schedForm button[type=submit]"); pg.wait_for_load_state()
 
         def heads(datestr):
-            pg.goto("http://127.0.0.1:5116/app"); pg.wait_for_timeout(1400)
+            pg.goto("http://127.0.0.1:5116/app"); ready(pg)
             pg.evaluate("""async (ds)=>{const d=new Date(ds+'T12:00:00');
                 weekStart=mondayOf(d); await ensureYearFor(weekStart); render();}""",datestr)
             pg.wait_for_timeout(600)

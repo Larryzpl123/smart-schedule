@@ -1,5 +1,6 @@
 """The two hardening fixes from the review pass."""
 import os, shutil, subprocess, sys, tempfile, time
+from ssa_testkit import wait_up
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
 # run from a checkout on any machine; override with SSA_APP if it is elsewhere.
@@ -16,7 +17,7 @@ env = dict(os.environ, DB_PATH=os.path.join(WORK,"d.db"), SECRET_KEY="s", ADMIN_
 for k in ("SMTP_HOST","SMTP_USER","SMTP_PASS"): env.pop(k,None)
 srv = subprocess.Popen([sys.executable,"-c","import app; app.app.run(port=5175, debug=False)"],
                        cwd=APP, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(5175)
 FAIL=[]
 def ck(c,l):
     print(("  PASS  " if c else "  FAIL  ")+l)

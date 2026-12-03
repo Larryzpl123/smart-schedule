@@ -1,5 +1,6 @@
 """Click the new Resend button and look at the admin cap banner for real."""
 import os, subprocess, sys, tempfile, time, signal, shutil, sqlite3
+from ssa_testkit import wait_up
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
 # run from a checkout on any machine; override with SSA_APP if it is elsewhere.
@@ -24,7 +25,7 @@ open(os.path.join(APP,"runner.py"),"w").write(
 open(os.path.join(WORK,"sent.log"),"w").close()
 srv=subprocess.Popen([sys.executable,"runner.py"],cwd=APP,env=env,
                      stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(5114)
 FAIL=[]
 def ck(c,l):
     print(("  PASS  " if c else "  FAIL  ")+l)

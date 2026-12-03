@@ -10,6 +10,7 @@ Both views must agree about what falls on a day, which is why itemsOn() is one
 function and not two copies of the matching rules.
 """
 import os, subprocess, sys, tempfile, time
+from ssa_testkit import ready, renders, settle, wait_up
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
 # run from a checkout on any machine; override with SSA_APP if it is elsewhere.
@@ -27,7 +28,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
 srv = subprocess.Popen(
     [sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
     cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 FAIL = []
 def ck(c, l):
@@ -81,11 +82,12 @@ try:
 
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col")
-        pg.wait_for_timeout(600)
+        ready(pg)
         ck(pg.is_visible("#viewSeg"), "there is a Week / Month switch")
 
+        _n = renders(pg)
         pg.evaluate("() => document.querySelectorAll('#viewSeg button')[1].click()")
-        pg.wait_for_timeout(900)
+        settle(pg, _n)
 
         cells = pg.eval_on_selector_all("#gbody .mcell", "c => c.length")
         ck(cells in (35, 42), f"a month of whole weeks ({cells} cells)")
@@ -136,12 +138,14 @@ try:
            "an ordinary Wednesday is not labelled as an event")
 
         # arrows move by month, Today comes back
+        _n = renders(pg)
         pg.click("#nextWk")
-        pg.wait_for_timeout(700)
+        settle(pg, _n)
         ck(pg.text_content("#wkLabel").strip() == "October 2026",
            f"the arrow steps a month ({pg.text_content('#wkLabel')!r})")
+        _n = renders(pg)
         pg.click("#todayBtn")
-        pg.wait_for_timeout(700)
+        settle(pg, _n)
         ck(pg.text_content("#wkLabel").strip() == "September 2026",
            f"Today comes back to this month ({pg.text_content('#wkLabel')!r})")
 
@@ -151,16 +155,19 @@ try:
         # landed on the Monday of the week containing today (a Sunday), which is
         # Aug 31 -- so the next flip read that as August, and every round trip
         # slid another month into the past.
+        _n = renders(pg)
         pg.evaluate("() => document.querySelectorAll('#viewSeg button')[0].click()")
-        pg.wait_for_timeout(600)
+        settle(pg, _n)
         week0 = pg.text_content("#wkLabel")
         seen = []
         for _ in range(4):
+            _n = renders(pg)
             pg.evaluate("() => document.querySelectorAll('#viewSeg button')[1].click()")
-            pg.wait_for_timeout(500)
+            settle(pg, _n)
             seen.append(pg.text_content("#wkLabel").strip())
+            _n = renders(pg)
             pg.evaluate("() => document.querySelectorAll('#viewSeg button')[0].click()")
-            pg.wait_for_timeout(500)
+            settle(pg, _n)
             seen.append(pg.text_content("#wkLabel").strip())
         ck(all(x == "September 2026" for x in seen[0::2]),
            f"the month stays put however often you flip ({seen[0::2]})")
@@ -171,24 +178,28 @@ try:
         # Monday is in the previous month more often than any other day's.
         pg.clock.install(time="2026-09-06T15:00:00Z")
         pg.goto(BASE + "/app")
-        pg.wait_for_timeout(1000)
+        ready(pg)
+        _n = renders(pg)
         pg.evaluate("() => document.querySelectorAll('#viewSeg button')[0].click()")
-        pg.wait_for_timeout(600)
+        settle(pg, _n)
         sun = []
         for _ in range(3):
+            _n = renders(pg)
             pg.evaluate("() => document.querySelectorAll('#viewSeg button')[1].click()")
-            pg.wait_for_timeout(500)
+            settle(pg, _n)
             sun.append(pg.text_content("#wkLabel").strip())
+            _n = renders(pg)
             pg.evaluate("() => document.querySelectorAll('#viewSeg button')[0].click()")
-            pg.wait_for_timeout(500)
+            settle(pg, _n)
             sun.append(pg.text_content("#wkLabel").strip())
         ck(all(x == "September 2026" for x in sun[0::2]),
            f"opened on a Sunday, the month still stays put ({sun[0::2]})")
         ck(all(x == sun[1] for x in sun[1::2]),
            f"and the week does too ({sun[1::2]})")
 
+        _n = renders(pg)
         pg.evaluate("() => document.querySelectorAll('#viewSeg button')[1].click()")
-        pg.wait_for_timeout(600)
+        settle(pg, _n)
 
         # clicking a day opens it in the week view
         pg.evaluate("""() => {
@@ -206,8 +217,9 @@ try:
            "with the event that was in the month cell")
 
         # the choice is remembered
+        _n = renders(pg)
         pg.evaluate("() => document.querySelectorAll('#viewSeg button')[1].click()")
-        pg.wait_for_timeout(700)
+        settle(pg, _n)
         pg.reload()
         pg.wait_for_timeout(1200)
         ck(pg.eval_on_selector_all("#gbody .mcell", "c => c.length") > 0,

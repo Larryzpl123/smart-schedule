@@ -1,6 +1,7 @@
 """Theme everywhere, delete-by-double-click, the phone layout, the PWA bits,
 and the logged-out /sample page."""
 import os, subprocess, sys, tempfile, time
+from ssa_testkit import ready, renders, settle, wait_up
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
 # run from a checkout on any machine; override with SSA_APP if it is elsewhere.
@@ -19,7 +20,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
 srv = subprocess.Popen(
     [sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
     cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 FAIL = []
 def ck(c, l):
@@ -69,7 +70,7 @@ try:
         # ---------- dark is the default again ----------
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col")
-        pg.wait_for_timeout(400)
+        ready(pg)
         ck(pg.evaluate("document.documentElement.getAttribute('data-theme')") == "dark",
            "dark is the default now")
 
@@ -97,7 +98,7 @@ try:
         # button inside it -- one deliberate click further away.
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col")
-        pg.wait_for_timeout(400)
+        ready(pg)
         ev = pg.locator("#gbody .block").filter(has_text="Meet Mr. B").first
         ck(ev.count() == 1, "my own event is on the grid")
         pg.on("dialog", lambda d: d.accept())
@@ -141,7 +142,7 @@ try:
         ph.wait_for_load_state()
         ph.goto(BASE + "/app")
         ph.wait_for_selector("#gbody .col")
-        ph.wait_for_timeout(600)
+        ready(ph)
         ncols = ph.eval_on_selector_all("#gbody .col", "n=>n.length")
         ck(ncols == 1, f"a phone shows one day, not five ({ncols})")
         ck("Thu Sep 10" in ph.text_content("#wkLabel"),
@@ -161,18 +162,21 @@ try:
           return out;}""")
         ck(not over, f"no block overflows on a phone ({over})")
         # the arrows step one day
+        _n = renders(ph)
         ph.click("#nextWk")
-        ph.wait_for_timeout(400)
+        settle(ph, _n)
         ck("Fri Sep 11" in ph.text_content("#wkLabel"),
            f"the arrow moves one day, not one week ({ph.text_content('#wkLabel')})")
         # ...and rolls into the next week off the end
+        _n = renders(ph)
         ph.click("#nextWk")
-        ph.wait_for_timeout(400)
+        settle(ph, _n)
         ck("Mon Sep 14" in ph.text_content("#wkLabel"),
            f"past Friday it rolls into Monday ({ph.text_content('#wkLabel')})")
         # tapping a block expands it (no hover on a touch screen)
+        _n = renders(ph)
         ph.click("#todayBtn")
-        ph.wait_for_timeout(400)
+        settle(ph, _n)
         blk = ph.locator("#gbody .block:not(.dayfull)").first
         blk.click()
         ph.wait_for_timeout(300)
@@ -197,7 +201,7 @@ try:
         sp.clock.install(time="2026-09-10T16:00:00Z")
         sp.goto(BASE + "/sample")
         sp.wait_for_selector("#gbody .col", timeout=8000)
-        sp.wait_for_timeout(500)
+        ready(sp)
         blocks = sp.eval_on_selector_all("#gbody .block .bname", "n=>n.map(x=>x.textContent)")
         ck(len(blocks) > 3, f"the sample shows a real week without logging in ({blocks[:4]})")
         ck(any("Sample schedule" in t for t in

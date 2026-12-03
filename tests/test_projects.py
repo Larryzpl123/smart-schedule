@@ -12,6 +12,7 @@ percentage and a list of ticks disagree the first time anyone edits one, and
 then the bar lies.
 """
 import os, json, subprocess, sys, tempfile, time
+from ssa_testkit import ready, renders, settle, wait_up
 import urllib.request, urllib.parse, urllib.error, http.cookiejar
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
@@ -30,7 +31,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
 srv = subprocess.Popen(
     [sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
     cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 FAIL = []
 def ck(c, l):
@@ -136,7 +137,7 @@ try:
         pg.wait_for_load_state()
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col")
-        pg.wait_for_timeout(700)
+        ready(pg)
 
         # ---- the band, not a block ----------------------------------------
         band = pg.evaluate("""() => {
@@ -173,8 +174,9 @@ try:
         ck(quiet and not quiet["shown"],
            f"a week with no milestone and no deadline shows no band ({quiet})")
         # every segment of a bar is the same height, labelled or not
+        _n = renders(pg)
         pg.click("#todayBtn")
-        pg.wait_for_timeout(900)
+        settle(pg, _n)
         hs = pg.eval_on_selector_all("#allday .pbar",
             "b => b.filter(x => x.style.visibility !== 'hidden')"
             "     .map(x => Math.round(x.getBoundingClientRect().height))")
@@ -232,8 +234,9 @@ try:
            f"the menu really writes it: {[l for l in after.split(chr(10)) if 'Ordinary' in l]}")
 
         # ---- the month view shows the same project ------------------------
+        _n = renders(pg)
         pg.evaluate("() => document.querySelectorAll('#viewSeg button')[1].click()")
-        pg.wait_for_timeout(900)
+        settle(pg, _n)
         names = pg.eval_on_selector_all("#gbody .mchip.pname",
                                         "b => b.map(x => x.textContent.trim())")
         ck(any("US History Paper" in t for t in names),

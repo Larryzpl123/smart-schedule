@@ -10,6 +10,7 @@ keeps its width -- and, since it is background, double-clicking a holiday adds
 an event there instead of hitting a wall.
 """
 import os, subprocess, sys, tempfile, time
+from ssa_testkit import ready, renders, settle, wait_up
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
 # run from a checkout on any machine; override with SSA_APP if it is elsewhere.
@@ -28,7 +29,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
 srv = subprocess.Popen(
     [sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
     cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 FAIL = []
 def ck(c, l):
@@ -86,7 +87,7 @@ try:
 
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col")
-        pg.wait_for_timeout(700)
+        ready(pg)
         # park the pointer somewhere harmless: a hovered block widens itself,
         # and measuring one while the mouse happens to sit on it measures the
         # hover state instead of the layout
@@ -255,8 +256,9 @@ try:
         # student's own events do, and the weekend used to be unreachable.
         ck(pg.eval_on_selector_all("#gbody .col", "c => c.length") == 5,
            "weekdays only by default")
+        _n = renders(pg)
         pg.evaluate("() => document.querySelectorAll('#daysSeg button')[1].click()")
-        pg.wait_for_timeout(500)
+        settle(pg, _n)
         ck(pg.eval_on_selector_all("#gbody .col", "c => c.length") == 7,
            "7 day shows Saturday and Sunday")
         head = pg.text_content("#ghead")
@@ -272,8 +274,9 @@ try:
         pg.wait_for_timeout(600)
         ck(pg.eval_on_selector_all("#gbody .col", "c => c.length") == 7,
            "and the choice survives a reload")
+        _n = renders(pg)
         pg.evaluate("() => document.querySelectorAll('#daysSeg button')[0].click()")
-        pg.wait_for_timeout(400)
+        settle(pg, _n)
         ck(pg.eval_on_selector_all("#gbody .col", "c => c.length") == 5,
            "switching back works too")
 

@@ -1,6 +1,7 @@
 """Drive the real /edit page in Chromium: does 'Load from a .txt file' actually
 work, and does it survive the form<->text mode sync?"""
 import os, subprocess, sys, tempfile, time, signal, shutil
+from ssa_testkit import wait_up
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
 # run from a checkout on any machine; override with SSA_APP if it is elsewhere.
@@ -19,7 +20,7 @@ for k in ("SMTP_HOST","SMTP_USER","SMTP_PASS"): env.pop(k, None)
 srv = subprocess.Popen([sys.executable, "-c",
     "import app; app.app.run(port=5111, debug=False)"],
     cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(5111)
 
 FAIL=[]
 def ck(c,l):

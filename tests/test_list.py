@@ -13,6 +13,7 @@ Two things had to exist first:
     exactly how a repeating event ends up in one view and missing from another.
 """
 import os, subprocess, sys, tempfile, time
+from ssa_testkit import ready, renders, settle, wait_up
 import urllib.request, urllib.parse, http.cookiejar
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
@@ -28,7 +29,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
 srv = subprocess.Popen(
     [sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
     cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 FAIL = []
 def ck(c, l):
@@ -84,7 +85,7 @@ try:
         # ---- the all-day band, in the week view ------------------------
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col")
-        pg.wait_for_timeout(800)
+        ready(pg)
         band = pg.evaluate("""() => {
             const ad = document.getElementById('allday');
             const bars = [...ad.querySelectorAll('.pbar')]
@@ -134,8 +135,9 @@ try:
            f"line per deadline ({pack['perCell']})")
 
         # ---- the list --------------------------------------------------
+        _n = renders(pg)
         pg.click('#viewSeg button[data-v="list"]')
-        pg.wait_for_timeout(900)
+        settle(pg, _n)
         ck(pg.evaluate("()=>document.getElementById('gbody').className") == "lview",
            "the List button switches the grid for a list")
         body = pg.text_content("#gbody")
@@ -223,13 +225,15 @@ try:
         ck("Overdue" not in pg.text_content("#gbody"),
            "and there is no Overdue heading when the window does not start "
            "at today -- 'overdue' would mean nothing there")
+        _n = renders(pg)
         pg.click("#todayBtn")
-        pg.wait_for_timeout(900)
+        settle(pg, _n)
         ck("Overdue" in pg.text_content("#gbody"), "Today brings it back")
 
         # ---- and the week view still works after all that ---------------
+        _n = renders(pg)
         pg.click('#viewSeg button[data-v="week"]')
-        pg.wait_for_timeout(800)
+        settle(pg, _n)
         ck(pg.evaluate("()=>document.querySelectorAll('#gbody .col').length") >= 5,
            "going back to the week draws the columns again")
         ck(pg.evaluate("()=>document.getElementById('ghead').style.display") != "none",
@@ -253,8 +257,9 @@ try:
         ck(pg.is_hidden("#qStart"),
            "ticking all day takes the time pickers off the popup")
         pg.select_option("#qColor", "red")
+        _n = renders(pg)
         pg.click("#qSave")
-        pg.wait_for_timeout(1200)
+        settle(pg, _n)
         saved = op.open(BASE + "/api/my-schedule").read().decode()
         line = [l for l in saved.split("\n") if "Passport expires" in l]
         ck(line and " - allday - red" in line[0],

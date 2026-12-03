@@ -12,6 +12,7 @@ the two modes disagree about what a legal schedule is and an export from one
 will not import into the other.
 """
 import io, json, os, subprocess, sys, tempfile, time
+from ssa_testkit import ready
 import urllib.request, urllib.error, urllib.parse, http.cookiejar
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
@@ -227,7 +228,7 @@ try:
            "reopening the editor reads it back out of the browser")
 
         pg.goto(BASE + "/local/app")
-        pg.wait_for_timeout(1500)
+        ready(pg)
         txt = pg.inner_text("body")
         ck("Calculus" in txt, "the schedule page draws it")
         ck("Local mode." not in txt,
@@ -280,7 +281,7 @@ try:
 
         print("\n[backup and restore: in Edit my schedule, On this device]")
         pg.goto(BASE + "/local/app")
-        pg.wait_for_timeout(1200)
+        ready(pg)
         pg.evaluate("document.querySelectorAll('dialog[open]')"
                     ".forEach(d => d.close())")
         ck(pg.locator("#bkBtn").count() == 0 and pg.locator("#setBtn").count() == 0,
@@ -297,7 +298,7 @@ try:
         # wipe the browser and put it back from the file
         pg.evaluate("localStorage.removeItem('ssa-local-schedule')")
         pg.goto(BASE + "/local/app")
-        pg.wait_for_timeout(1200)
+        ready(pg)
         ck("Local mode." in pg.inner_text("body"),
            "with the key gone it is empty again")
         pg.goto(BASE + "/local/edit")
@@ -313,20 +314,20 @@ try:
         print("\n[the daily reminder]")
         p2 = ctx.new_page()
         p2.goto(BASE + "/local/app")
-        p2.wait_for_timeout(1500)
+        ready(p2)
         p2.evaluate("() => localStorage.setItem('ssa-local-remind-seen',"
                     " dkey(pittNow()))")
-        p2.reload(); p2.wait_for_timeout(1500)
+        p2.reload(); ready(p2)
         ck(not p2.locator("#keepDlg").is_visible(),
            "it does not nag twice in one day")
         p2.evaluate("localStorage.removeItem('ssa-local-remind-seen')")
-        p2.reload(); p2.wait_for_timeout(1500)
+        p2.reload(); ready(p2)
         ck(p2.locator("#keepDlg").is_visible(),
            "a new day brings it back")
         p2.click("#keepSnooze")
         p2.wait_for_timeout(300)
         p2.evaluate("localStorage.removeItem('ssa-local-remind-seen')")
-        p2.reload(); p2.wait_for_timeout(1500)
+        p2.reload(); ready(p2)
         ck(not p2.locator("#keepDlg").is_visible(),
            "'stop for 30 days' is believed")
 
@@ -338,12 +339,12 @@ try:
         ck(m["scope"] == "/local/" and m["id"] == "/local/app",
            "and does not install over the cloud app's entry")
         pg.goto(BASE + "/local/app")
-        pg.wait_for_timeout(900)
+        ready(pg)
         href = pg.get_attribute("link[rel=manifest]", "href")
         ck(href == "/manifest-local.webmanifest",
            f"the local page points at it ({href})")
         pg.goto(BASE + "/sample")
-        pg.wait_for_timeout(900)
+        ready(pg)
         href = pg.get_attribute("link[rel=manifest]", "href")
         ck(href == "/manifest.webmanifest",
            f"and every other page still points at the normal one ({href})")
@@ -373,7 +374,7 @@ try:
             c2 = b.new_context(user_agent=ua)
             p3 = c2.new_page()
             p3.goto(BASE + "/local/app")
-            p3.wait_for_timeout(900)
+            ready(p3)
             info[key] = p3.evaluate("installInfo()")
             c2.close()
         # the 7-day rule is WebKit's, and saying it anywhere else is a lie
@@ -405,7 +406,7 @@ try:
         c3 = b.new_context(user_agent=UAS["ios-safari"])
         p4 = c3.new_page()
         p4.goto(BASE + "/local/app")
-        p4.wait_for_timeout(1400)
+        ready(p4)
         ck(p4.locator("#addDlg").is_visible(),
            "on iOS it asks even with nothing entered yet (storage is separate)")
         ck(not p4.locator("#keepDlg").is_visible(),
@@ -413,15 +414,15 @@ try:
         ck("7" in p4.inner_text("#addWhy") or "seven" in p4.inner_text("#addWhy"),
            "and says why")
         p4.click("#addOk")
-        p4.reload(); p4.wait_for_timeout(1400)
+        p4.reload(); ready(p4)
         ck(not p4.locator("#addDlg").is_visible(),
            "'Got it' quiets it")
         p4.evaluate("localStorage.setItem('ssa-local-install-until','2020-01-01')")
-        p4.reload(); p4.wait_for_timeout(1400)
+        p4.reload(); ready(p4)
         ck(p4.locator("#addDlg").is_visible(), "but only for a week")
         p4.click("#addNever")
         p4.evaluate("localStorage.setItem('ssa-local-install-until','2020-01-01')")
-        p4.reload(); p4.wait_for_timeout(1400)
+        p4.reload(); ready(p4)
         ck(not p4.locator("#addDlg").is_visible(),
            "'Don't show this again' is permanent")
         ck(p4.evaluate("localStorage.getItem('ssa-local-install')") == "off",
@@ -429,11 +430,11 @@ try:
         # Esc must not turn it into a nag
         p4.evaluate("localStorage.setItem('ssa-local-install','on');"
                     "localStorage.setItem('ssa-local-install-until','2020-01-01')")
-        p4.reload(); p4.wait_for_timeout(1400)
+        p4.reload(); ready(p4)
         ck(p4.locator("#addDlg").is_visible(), "turning it back on (On this device) brings it back")
         p4.keyboard.press("Escape")
         p4.wait_for_timeout(200)
-        p4.reload(); p4.wait_for_timeout(1400)
+        p4.reload(); ready(p4)
         ck(not p4.locator("#addDlg").is_visible(),
            "pressing Escape counts as 'not today', not 'ask me again now'")
         c3.close()
@@ -442,7 +443,7 @@ try:
         c4 = b.new_context(user_agent=UAS["win-chrome"])
         p5 = c4.new_page()
         p5.goto(BASE + "/local/app")
-        p5.wait_for_timeout(1400)
+        ready(p5)
         ck(not p5.locator("#addDlg").is_visible(),
            "an empty schedule on a browser with no timer is not nagged")
         ck(p5.locator("#keepDlg").is_visible(),

@@ -1,6 +1,7 @@
 """Double-click to add, like a calendar app, plus the light/dark theme and the
 "you already have 20" replace-the-oldest offer."""
 import os, subprocess, sys, tempfile, time
+from ssa_testkit import ready, renders, settle, wait_up
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
 # run from a checkout on any machine; override with SSA_APP if it is elsewhere.
@@ -19,7 +20,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
 srv = subprocess.Popen(
     [sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
     cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 FAIL = []
 def ck(c, l):
@@ -73,7 +74,7 @@ try:
         # ---------------- theme ----------------
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col")
-        pg.wait_for_timeout(400)
+        ready(pg)
         # dark is the default (it was light for a day; people preferred dark)
         ck(pg.evaluate("document.documentElement.getAttribute('data-theme')") == "dark",
            "dark is the default theme")
@@ -105,7 +106,7 @@ try:
 
         pg.reload()
         pg.wait_for_selector("#gbody .col")
-        pg.wait_for_timeout(300)
+        ready(pg)
         ck(pg.evaluate("document.documentElement.getAttribute('data-theme')") == "light",
            "the choice survives a reload")
 
@@ -123,8 +124,9 @@ try:
         pg.fill("#qName", "Meet Mr. B")
         # the duration is typed now, so any length is possible
         pg.fill("#qDur", "30")
+        _n = renders(pg)
         pg.click("#qSave")
-        pg.wait_for_timeout(600)
+        settle(pg, _n)
         saved = pg.evaluate("fetch('/api/my-schedule').then(r=>r.text())")
         ck("@event 2026-09-10 - Meet Mr. B - 16:00-16:30 - gray" in saved,
            f"the event was saved ({[l for l in saved.splitlines() if l.startswith('@event')]})")
@@ -142,8 +144,9 @@ try:
         ck(not pg.is_visible("#qTimeRow"), "no time picker for homework -- it follows the class")
         pg.fill("#qName", "Read ch.4")
         pg.select_option("#qWhen", "before")
+        _n = renders(pg)
         pg.click("#qSave")
-        pg.wait_for_timeout(600)
+        settle(pg, _n)
         saved = pg.evaluate("fetch('/api/my-schedule').then(r=>r.text())")
         ck("@hw A - before - Read ch.4 - 2026-09-10" in saved,
            f"homework saved against the right period ({[l for l in saved.splitlines() if l.startswith('@hw')]})")
@@ -170,14 +173,15 @@ try:
 
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col")
-        pg.wait_for_timeout(400)
+        ready(pg)
         col = pg.locator("#gbody .col").nth(3)
         box = col.bounding_box()
         pg.mouse.dblclick(box["x"] + box["width"] / 2, box["y"] + (17 * 60 - 8 * 60) * 1.05)
         pg.wait_for_timeout(300)
         pg.fill("#qName", "One too many")
+        _n = renders(pg)
         pg.click("#qSave")
-        pg.wait_for_timeout(600)
+        settle(pg, _n)
         ck(pg.is_visible("#fullDlg"),
            f"at the cap ({CAP}), adding one more offers to drop the oldest")
         oldest = pg.text_content("#fullOldest")

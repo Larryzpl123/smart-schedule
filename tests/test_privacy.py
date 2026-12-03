@@ -7,6 +7,7 @@ default was flipped to private. Now the whole lookup feature is gone: the box,
 the index, and the per-student endpoint.
 """
 import os, shutil, sqlite3, subprocess, sys, tempfile, time
+from ssa_testkit import wait_up
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
 # run from a checkout on any machine; override with SSA_APP if it is elsewhere.
@@ -39,7 +40,7 @@ def start():
     p = subprocess.Popen(
         [sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
         cwd=APP, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    time.sleep(3)
+    wait_up(PORT)
     return p
 
 def stop(p):

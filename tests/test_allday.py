@@ -6,6 +6,7 @@ email/portal") used to widen its own column in the band -- grid columns are
 after it drifted off its day ("CMU decision" on Tuesday sat half on Monday).
 And the band's "all day" label is left-aligned like the hour labels below."""
 import os, subprocess, sys, tempfile, time
+from ssa_testkit import ready, wait_up
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir))
@@ -21,7 +22,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
 srv = subprocess.Popen(
     [sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
     cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 FAIL = []
 def ck(c, l):
@@ -70,7 +71,7 @@ try:
                         "localStorage.setItem('ssa-days', d); }", [SEED, days])
             pg.reload()
             pg.wait_for_selector("#gbody .col", timeout=8000)
-            pg.wait_for_timeout(400)
+            ready(pg)
             m = pg.evaluate(MEASURE)
             tag = f"{width}px, {days}-day"
             off = [round(max(abs(h[0] - c[0]), abs(h[1] - c[1])), 1) for h, c in zip(m["heads"], m["cells"])]

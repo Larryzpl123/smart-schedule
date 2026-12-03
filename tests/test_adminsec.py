@@ -17,6 +17,7 @@ The fourth one is the load-bearing one. Hiding schedule text from
 would have been theatre, and that is exactly how it was before.
 """
 import json, os, re, subprocess, sys, tempfile, time
+from ssa_testkit import wait_up
 import urllib.request, urllib.parse, http.cookiejar, http.client
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
@@ -36,7 +37,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
 srv = subprocess.Popen(
     [sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
     cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 FAIL = []
 def ck(c, l):
@@ -161,7 +162,7 @@ env3 = dict(env, FLASK_RUN_PORT=PORT3, ADMIN_FRESH_SECONDS="1",
 srv3 = subprocess.Popen(
     [sys.executable, "-c", f"import app; app.app.run(port={PORT3}, debug=False)"],
     cwd=APP_DIR, env=env3, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT3)
 B3 = "http://127.0.0.1:" + PORT3
 c3 = http.cookiejar.CookieJar()
 o3 = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(c3))
@@ -211,7 +212,7 @@ env2.pop("BACKUP_KEY", None)
 srv2 = subprocess.Popen(
     [sys.executable, "-c", f"import app; app.app.run(port={PORT2}, debug=False)"],
     cwd=APP_DIR, env=env2, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT2)
 B2 = "http://127.0.0.1:" + PORT2
 c2 = http.cookiejar.CookieJar()
 o2 = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(c2))
@@ -293,7 +294,7 @@ with open(OUT5, "w") as fh:
     srv5 = subprocess.Popen(
         [sys.executable, "-c", f"import app; app.app.run(port={P5}, debug=False)"],
         cwd=APP_DIR, env=env5, stdout=fh, stderr=subprocess.STDOUT)
-    time.sleep(3)
+    wait_up(P5)
     B5 = "http://127.0.0.1:" + P5
     import sqlite3 as _sq
     # a victim account with a known password
@@ -362,7 +363,7 @@ with open(OUT5, "w") as fh:
     srv6 = subprocess.Popen(
         [sys.executable, "-c", f"import app; app.app.run(port={P6}, debug=False)"],
         cwd=APP_DIR, env=env6, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    time.sleep(3)
+    wait_up(P6)
     B6 = "http://127.0.0.1:" + P6
     con = _sq.connect(os.path.join(WORK, "d6", "schedule.db"))
     con.execute("INSERT INTO users (email,name,password_hash,verified) "
@@ -399,7 +400,7 @@ with open(OUT7, "w") as fh:
     srv7 = subprocess.Popen(
         [sys.executable, "-c", f"import app; app.app.run(port={P7}, debug=False)"],
         cwd=APP_DIR, env=env7, stdout=fh, stderr=subprocess.STDOUT)
-    time.sleep(3)
+    wait_up(P7)
     B7 = "http://127.0.0.1:" + P7
 
     def signin_from(ip, agent="SameBrowser/1.0"):
@@ -463,7 +464,7 @@ with open(OUT, "w") as fh:
     srv4 = subprocess.Popen(
         [sys.executable, "-c", f"import app; app.app.run(port={PORT4}, debug=False)"],
         cwd=APP_DIR, env=env4, stdout=fh, stderr=subprocess.STDOUT)
-    time.sleep(3)
+    wait_up(PORT4)
     B4 = "http://127.0.0.1:" + PORT4
 
     def signin(agent):

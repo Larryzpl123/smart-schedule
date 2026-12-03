@@ -7,6 +7,7 @@
   install / storage help still work from there.
 - Toolbar style: every option showing (default) or one button per switch."""
 import json, os, re, subprocess, sys, tempfile, time
+from ssa_testkit import ready, renders, settle, wait_up
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir))
@@ -22,7 +23,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
 srv = subprocess.Popen(
     [sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
     cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 FAIL = []
 def ck(c, l):
@@ -86,10 +87,11 @@ try:
         # ---------------- 12h / 24h sticks ----------------
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col", timeout=8000)
-        pg.wait_for_timeout(300)
+        ready(pg)
         ck(seg_on("#fmtSeg") == "12h", "starts on the file's 12h")
+        _n = renders(pg)
         pg.click("#fmtSeg button[data-f='24h']")
-        pg.wait_for_timeout(600)
+        settle(pg, _n)
         t = mine()
         ck(t.count("@pref time_format") == 1 and "@pref time_format = 24h" in t,
            "clicking 24h writes the @pref line (one of it)")
@@ -97,7 +99,7 @@ try:
            "the other @pref lines are untouched")
         pg.reload()
         pg.wait_for_selector("#gbody .col", timeout=8000)
-        pg.wait_for_timeout(300)
+        ready(pg)
         ck(seg_on("#fmtSeg") == "24h" and pg.locator("#gbody .block", has_text="16:00").count() > 0,
            "and it is still 24h after a reload (it used to snap back)")
         r = pg.evaluate("""fetch('/api/pref',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -105,8 +107,9 @@ try:
         ck(r == 400, f"only time_format can be set this way ({r})")
         # a failed save says so instead of pretending
         pg.route("**/api/pref", lambda route: route.abort())
+        _n = renders(pg)
         pg.click("#fmtSeg button[data-f='12h']")
-        pg.wait_for_timeout(500)
+        settle(pg, _n)
         st = pg.text_content("#status") or ""
         ck("nothing was saved" in st.lower() or "only changed on this screen" in st.lower(),
            f"offline / failed: it says the change was not saved ({st!r})")
@@ -140,8 +143,9 @@ try:
                     "localStorage.setItem('ssa-local-remind','off');}", SEED)
         lp.reload()
         lp.wait_for_selector("#gbody .col", timeout=8000)
+        _n = renders(lp)
         lp.click("#fmtSeg button[data-f='24h']")
-        lp.wait_for_timeout(400)
+        settle(lp, _n)
         local = norm(lp.evaluate("localStorage.getItem('ssa-local-schedule')"))
         ck(server == local, "local mode's 24h button writes exactly what the server does"
            + ("" if server == local else f"\n--- server\n{server}\n--- local\n{local}"))
@@ -164,7 +168,7 @@ try:
            "ticking writes the key the schedule page reads")
         lp.evaluate("localStorage.removeItem('ssa-local-remind-seen')")
         lp.goto(BASE + "/local/app")
-        lp.wait_for_timeout(1500)
+        ready(lp)
         ck(lp.locator("#keepDlg").is_visible(), "...so the daily reminder comes back")
         ck((lp.get_attribute("#keepBackup", "href") or "").endswith("/local/edit#device"),
            "and its 'Back it up now' goes to the editor's backup")
@@ -193,7 +197,7 @@ try:
         pg.check("input[name=devToolbar][value=compact]")
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col", timeout=8000)
-        pg.wait_for_timeout(300)
+        ready(pg)
         ck(visible_buttons(pg, "#viewSeg") == ["Week"] and visible_buttons(pg, "#daysSeg") == ["5 day"],
            f"compact: one button per switch ({visible_buttons(pg, '#viewSeg')}, {visible_buttons(pg, '#daysSeg')})")
         w_cmp = pg.evaluate("['#viewSeg','#daysSeg','#fmtSeg'].map(s=>document.querySelector(s).getBoundingClientRect().width).reduce((a,b)=>a+b)")
@@ -202,18 +206,21 @@ try:
            "the button says what a click will switch to")
         seq = []
         for _ in range(3):
+            _n = renders(pg)
             pg.click("#viewSeg button.on")
-            pg.wait_for_timeout(400)
+            settle(pg, _n)
             seq.append((visible_buttons(pg, "#viewSeg")[0], pg.evaluate("VIEW")))
         ck(seq == [("Month", "month"), ("List", "list"), ("Week", "week")],
            f"click, click, click: Month, List, back to Week ({seq})")
+        _n = renders(pg)
         pg.click("#daysSeg button.on")
-        pg.wait_for_timeout(400)
+        settle(pg, _n)
         ck(visible_buttons(pg, "#daysSeg") == ["7 day"] and pg.locator("#ghead .dcell").count() == 7,
            "5 day -> 7 day, and the grid follows")
         before = seg_on("#fmtSeg")
+        _n = renders(pg)
         pg.click("#fmtSeg button.on")
-        pg.wait_for_timeout(600)
+        settle(pg, _n)
         after = seg_on("#fmtSeg")
         ck(before != after and f"@pref time_format = {after}" in mine(),
            f"12h/24h in one click, and it is saved too ({before} -> {after})")

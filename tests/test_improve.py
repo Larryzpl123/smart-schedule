@@ -8,6 +8,7 @@
   D. /edit warns before you navigate away from unsaved typing
 """
 import os
+from ssa_testkit import wait_up
 import glob, json, os, shutil, subprocess, sys, tempfile, time
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
@@ -39,7 +40,7 @@ _srvlog = open(SRVLOG, "w")
 srv = subprocess.Popen(
     [sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
     cwd=APP, env=env, stdout=_srvlog, stderr=subprocess.STDOUT)
-time.sleep(3)
+wait_up(PORT)
 
 FAIL = []
 def ck(c, l):

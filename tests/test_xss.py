@@ -13,6 +13,7 @@ that covers schedule text, calendar files and imports at once, and does not
 depend on remembering to sanitise the next input somebody adds.
 """
 import os, re, subprocess, sys, tempfile, time, uuid
+from ssa_testkit import ready, wait_up
 import urllib.request, urllib.parse, http.cookiejar
 import html as HTML
 
@@ -37,7 +38,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
 srv = subprocess.Popen(
     [sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
     cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 BASE = "http://127.0.0.1:" + PORT
 MAIL = "27doej@shadysideacademy.org"
@@ -169,7 +170,7 @@ try:
             urllib.parse.urlencode([("line", l) for l in lines]).encode()))
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col")
-        pg.wait_for_timeout(900)
+        ready(pg)
         ck(not pwned() and pg.evaluate(
             "() => document.querySelectorAll('#gbody img,#allday img').length") == 0,
            "and an imported event is still only text on the page")

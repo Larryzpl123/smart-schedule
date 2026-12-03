@@ -14,6 +14,7 @@ deadlines rather than a timetable you could reconstruct from a PDF.
     that" is a real question whose answer was "page through the weeks".
 """
 import os, subprocess, sys, tempfile, time
+from ssa_testkit import ready, wait_up
 import urllib.request, urllib.parse, http.cookiejar, json
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
@@ -30,7 +31,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
 srv = subprocess.Popen(
     [sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
     cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 FAIL = []
 def ck(c, l):
@@ -189,7 +190,7 @@ try:
         pg.wait_for_load_state()
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col")
-        pg.wait_for_timeout(900)
+        ready(pg)
 
         # ---- undo ------------------------------------------------------
         pg.on("dialog", lambda d: d.accept())

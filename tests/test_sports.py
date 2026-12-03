@@ -12,6 +12,7 @@ checkboxes, time dropdowns and a colour, and their season range may wrap
 around New Year.
 """
 import os, re, subprocess, sys, tempfile, time
+from ssa_testkit import ready, wait_up
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
 # run from a checkout on any machine; override with SSA_APP if it is elsewhere.
@@ -30,7 +31,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
 srv = subprocess.Popen(
     [sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
     cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 FAIL = []
 def ck(c, l):
@@ -145,7 +146,7 @@ try:
         def sports_on(day):
             pg.goto(BASE + "/app")
             pg.wait_for_selector("#gbody .col")
-            pg.wait_for_timeout(300)
+            ready(pg)
             pg.evaluate(f"""() => {{
                 const d = new Date('{day}T12:00:00');
                 weekStart = mondayOf(d);

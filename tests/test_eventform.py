@@ -3,6 +3,7 @@ Now it's dropdowns. This builds an event and a homework item entirely by
 choosing options -- never typing the format -- and checks the saved text, then
 checks that reloading turns the text back into the right dropdown state."""
 import os, subprocess, sys, tempfile, time
+from ssa_testkit import ready, wait_up
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
 # run from a checkout on any machine; override with SSA_APP if it is elsewhere.
@@ -21,7 +22,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
 srv = subprocess.Popen(
     [sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
     cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 SCHED_LATE = """Jane Doe\n27 - Junior\n\n@term Fall 2026 = 08.25-01.15\nA - AP Calculus BC - MA560 - 1 - Ms. Rivera - R 210 - red\n\n@event Tue - Late rehearsal - 22:00-23:00 - purple\n@pref time_format = 24h\n"""
 
@@ -325,7 +326,7 @@ try:
         # and the two lists must not drift apart: the grid decides, the form
         # follows. Read the grid's own limits rather than trusting a literal.
         pg.goto(BASE + "/app")
-        pg.wait_for_timeout(1200)
+        ready(pg)
         lim = pg.evaluate("({floor: AX_FLOOR, ceil: AX_CEIL, "
                           "first: QTIMES[0], last: QTIMES[QTIMES.length-1]})")
         def hhmm(mins):
@@ -344,7 +345,7 @@ try:
         pg.click("#schedForm button[type=submit]")
         pg.wait_for_timeout(800)
         pg.goto(BASE + "/app")
-        pg.wait_for_timeout(1500)
+        ready(pg)
         drawn = pg.evaluate("""() => {
           const out = [];
           document.querySelectorAll('#gbody .block').forEach(el => {

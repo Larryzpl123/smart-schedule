@@ -1,5 +1,6 @@
 """Drive the admin export/restore pages in a real browser."""
 import os
+from ssa_testkit import wait_up
 import json, os, subprocess, sys, tempfile, time, signal, shutil
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
@@ -31,7 +32,7 @@ con.commit(); con.close()
 
 srv = subprocess.Popen([sys.executable,"-c","import app; app.app.run(port=5113, debug=False)"],
     cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(5113)
 FAIL=[]
 def ck(c,l):
     print(("  PASS  " if c else "  FAIL  ")+l)

@@ -4,6 +4,7 @@ The browser's own arrow was jammed against the right edge. Selects draw their
 own chevron, inset from the edge, with room for it on phones too (the narrow
 layout's padding rule used to reset it)."""
 import os, subprocess, sys, tempfile, time
+from ssa_testkit import wait_up
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir))
@@ -15,7 +16,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
     env.pop(k, None)
 srv = subprocess.Popen([sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
                        cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 FAIL = []
 def ck(c, l):

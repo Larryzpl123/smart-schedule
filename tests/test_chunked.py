@@ -8,6 +8,7 @@ the full one. Here a small proxy sends the page in two pieces with a pause
 between, and every frame is sampled: whenever the toolbar is visible its
 switches must already match what was saved."""
 import os, subprocess, sys, tempfile, threading, time, urllib.request
+from ssa_testkit import ready, wait_up
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
@@ -20,7 +21,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
     env.pop(k, None)
 srv = subprocess.Popen([sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False, threaded=True)"],
                        cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 UP = "http://127.0.0.1:" + PORT
 class Slow(BaseHTTPRequestHandler):
@@ -90,7 +91,7 @@ try:
             pg.add_init_script(SAMPLER)
             pg.goto(BASE + "/local/app", wait_until="commit")
             pg.wait_for_selector("#gbody .col", timeout=15000)
-            pg.wait_for_timeout(300)
+            ready(pg)
             fr = pg.evaluate("window.__fr")
             early = [f for f in fr if f["days"]]
             ck(len(early) > 20, f"{tag}: the page really did arrive in pieces ({len(fr)} frames sampled)")

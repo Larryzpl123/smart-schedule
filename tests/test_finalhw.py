@@ -13,6 +13,7 @@ homework..." in the menu. The chip sits inside that block; editing keeps the
 target; renaming the event takes its homework along; the list says what it
 is for; and a Form save in Edit my schedule does not move it onto period A."""
 import os, subprocess, sys, tempfile, time
+from ssa_testkit import ready, renders, settle, wait_up
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir))
@@ -25,7 +26,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
     env.pop(k, None)
 srv = subprocess.Popen([sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
                        cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 FAIL = []
 def ck(c, l):
@@ -59,7 +60,7 @@ try:
                     "localStorage.setItem('ssa-local-install','off');localStorage.setItem('ssa-local-remind','off');}", SEED)
         pg.reload()
         pg.wait_for_selector("#gbody .col", timeout=8000)
-        pg.wait_for_timeout(400)
+        ready(pg)
         saved = lambda: pg.evaluate("localStorage.getItem('ssa-local-schedule')") or ""
         dlg_open = lambda: pg.evaluate("document.getElementById('quickDlg').open")
         def hist():
@@ -76,8 +77,9 @@ try:
            "and asks 'before it / during it', not 'due before class'")
         pg.fill("#qName", "Review units 1-5")
         pg.fill("#qNote", "Rome: Gracchi, Marius, Sulla")
+        _n = renders(pg)
         pg.click("#qSave")
-        pg.wait_for_timeout(500)
+        settle(pg, _n)
         ck("@hw final: History Assessment - before - Review units 1-5 - 2026-12-17" in saved()
            and "  > Rome: Gracchi, Marius, Sulla" in saved(),
            f"it is saved on the final, note and all ({[l for l in saved().splitlines() if '@hw' in l]})")
@@ -97,8 +99,9 @@ try:
         ck(dlg_open() and "Piano" in (pg.text_content("#qTitle") or ""),
            f"which opens homework for that event ({pg.text_content('#qTitle')!r})")
         pg.fill("#qName", "Bring the Bach")
+        _n = renders(pg)
         pg.click("#qSave")
-        pg.wait_for_timeout(500)
+        settle(pg, _n)
         ck("@hw event: Piano - before - Bring the Bach - 2026-12-19" in saved(), "saved on the event")
         ck(piano().locator(".hw", has_text="Bring the Bach").count() == 1, "and drawn inside the Piano block")
         # double-clicking the event still edits it
@@ -109,8 +112,9 @@ try:
 
         # ---- rename the event: its homework comes along ----
         pg.fill("#qName", "Piano lesson")
+        _n = renders(pg)
         pg.click("#qSave")
-        pg.wait_for_timeout(800)
+        settle(pg, _n)
         s = saved()
         ck("@hw event: Piano lesson - before - Bring the Bach - 2026-12-19" in s and "event: Piano -" not in s,
            f"renaming the event renames its homework's target ({[l for l in s.splitlines() if 'Bach' in l]})")
@@ -125,14 +129,16 @@ try:
         ck(pg.input_value("#qPer") == "final: History Assessment",
            f"showing what it is for ({pg.input_value('#qPer')!r})")
         pg.fill("#qName", "Review units 1-6")
+        _n = renders(pg)
         pg.click("#qSave")
-        pg.wait_for_timeout(500)
+        settle(pg, _n)
         ck("@hw final: History Assessment - before - Review units 1-6 - 2026-12-17" in saved(),
            "and saving it keeps it on the final")
 
         # ---- the list says what it is for ----
+        _n = renders(pg)
         pg.click("#viewSeg button[data-v=list]")
-        pg.wait_for_timeout(400)
+        settle(pg, _n)
         rows = pg.evaluate("Array.from(document.querySelectorAll('.lrow')).map(r => r.textContent)")
         hrow = [r for r in rows if "Review units 1-6" in r]
         ck(hrow and "History Assessment" in hrow[0] and "period" not in hrow[0].lower(),
@@ -156,7 +162,7 @@ try:
         # ---- a class still works the old way ----
         pg.goto(BASE + "/local/app")
         pg.wait_for_selector("#gbody .col", timeout=8000)
-        pg.wait_for_timeout(300)
+        ready(pg)
         pg.evaluate("document.querySelector('#nextWk') && 0")
         cls = pg.locator("#gbody .col[data-k='2026-12-15'] .block[data-period='H']").first
         cls.dblclick()

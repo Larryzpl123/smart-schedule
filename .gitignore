@@ -35,3 +35,6 @@ venv/
 
 # OS
 .DS_Store
+
+# test runner timing cache (rewritten every run)
+tests/.test_times

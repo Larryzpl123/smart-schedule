@@ -7,6 +7,7 @@ every Sunday and every holiday, and the fallback was "jump to the first day of
 the school year". So for most of every weekend the app pointed at August.
 """
 import os, subprocess, sys, tempfile, time
+from ssa_testkit import ready, renders, settle, wait_up
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
 # run from a checkout on any machine; override with SSA_APP if it is elsewhere.
@@ -25,7 +26,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
 srv = subprocess.Popen(
     [sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
     cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 FAIL = []
 def ck(c, l):
@@ -83,17 +84,19 @@ try:
             pg.clock.install(time=instant)
             pg.goto(BASE + "/app")
             pg.wait_for_selector("#gbody .col")
-            pg.wait_for_timeout(400)
+            ready(pg)
             label = pg.text_content("#wkLabel")
             ck(expect in label, f"opening on {human} shows the week of {expect} ({label})")
             ck("Aug 24" not in label,
                f"...and NOT the first week of the school year ({label})")
 
             # the Today button has to agree with what the app opened on
+            _n = renders(pg)
             pg.click("#nextWk")
-            pg.wait_for_timeout(300)
+            settle(pg, _n)
+            _n = renders(pg)
             pg.click("#todayBtn")
-            pg.wait_for_timeout(500)
+            settle(pg, _n)
             ck(expect in pg.text_content("#wkLabel"),
                f"Today brings {human} back to {expect} ({pg.text_content('#wkLabel')})")
 
@@ -103,7 +106,7 @@ try:
         pg.clock.install(time="2026-07-15T15:00:00Z")
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col")
-        pg.wait_for_timeout(600)
+        ready(pg)
         lab = pg.text_content("#wkLabel")
         yr = pg.input_value("#yearSel")
         ck(yr == "2026-2027", f"in July it switches to the year about to start ({yr})")
@@ -114,8 +117,9 @@ try:
         # really ENDED, not the last cycle day before the immersive block
         pg.select_option("#yearSel", "2025-2026")
         pg.wait_for_timeout(600)
+        _n = renders(pg)
         pg.click("#todayBtn")
-        pg.wait_for_timeout(600)
+        settle(pg, _n)
 
         # ---- a phone opens on today, not on Monday, but not on a dead weekend ----
         ph = b.new_page(viewport={"width": 390, "height": 844})
@@ -127,14 +131,14 @@ try:
         ph.wait_for_load_state()
         ph.goto(BASE + "/app")
         ph.wait_for_selector("#gbody .col")
-        ph.wait_for_timeout(500)
+        ready(ph)
         ck("Mon Sep 07" in ph.text_content("#wkLabel"),
            f"on a phone, Sunday opens on Monday the 7th ({ph.text_content('#wkLabel')})")
 
         ph.clock.install(time="2026-09-09T15:00:00Z")   # Wednesday
         ph.goto(BASE + "/app")
         ph.wait_for_selector("#gbody .col")
-        ph.wait_for_timeout(500)
+        ready(ph)
         ck("Wed Sep 09" in ph.text_content("#wkLabel"),
            f"and a weekday still opens on that day ({ph.text_content('#wkLabel')})")
 

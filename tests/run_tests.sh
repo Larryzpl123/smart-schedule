@@ -2,19 +2,25 @@
 # Run every test. One line per file, a summary at the end, exit 1 if anything
 # failed -- so it can be the last thing you do before building push.zip.
 #
-#   ./run_tests.sh              all of them, 4 at a time
+#   ./run_tests.sh              all of them, one per CPU core at a time (2-8)
 #   ./run_tests.sh -j1          one at a time (each test's own output, in order)
 #   ./run_tests.sh sport sample just the files whose name contains these
 #   ./run_tests.sh -v pdf       show the failing lines for what you selected
 #
 # Each test starts its own copy of the app on its own port, so they can run in
-# parallel -- but only up to a point: they are real browsers. -j4 is about
-# right on a laptop.
+# parallel -- but only up to a point: they are real browsers.
+#
+# Speed (2026-12): the slowest files start first (timings from the last run,
+# kept in .test_times), and a new file starts the moment any one finishes --
+# it used to run batches of 4 and wait for each batch's slowest. Leftover
+# test servers from an interrupted run are cleared first: one still holding a
+# port meant the next run quietly tested stale code.
 
 set -uo pipefail
 cd "$(dirname "$0")"
 
-JOBS=4
+CORES=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
+JOBS=$(( CORES < 2 ? 2 : (CORES > 8 ? 8 : CORES) ))
 VERBOSE=0
 PATTERNS=()
 while [ $# -gt 0 ]; do
@@ -42,6 +48,20 @@ if [ ${#FILES[@]} -eq 0 ]; then
   echo "no test files matched: ${PATTERNS[*]}"; exit 1
 fi
 
+# leftover test servers (only ours: they are started as "import app; app.app.run(port=...")
+pkill -f "import app; app.app.run(port=" 2>/dev/null || true
+
+# longest first, by last run's times; files never timed go first
+TIMES=".test_times"
+if [ -f "$TIMES" ]; then
+  SORTED=()
+  while IFS= read -r f; do SORTED+=("$f"); done < <(
+    for f in "${FILES[@]}"; do
+      t=$(awk -v f="$f" '$1==f {print $2}' "$TIMES"); echo "${t:-9999} $f"
+    done | sort -rn | awk '{print $2}')
+  FILES=("${SORTED[@]}")
+fi
+
 OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT
 START=$(date +%s)
@@ -67,17 +87,20 @@ run_one() {
     grep "  FAIL  " "$log" | sed 's/^/          /'
   fi
   echo "$rc" > "$OUT/$f.rc"
+  echo "$f $((t1 - t0))" > "$OUT/$f.time"
 }
+export -f run_one
+export OUT
 
 echo "running ${#FILES[@]} test files, $JOBS at a time"
 echo
-i=0
-for f in "${FILES[@]}"; do
-  run_one "$f" &
-  i=$((i + 1))
-  if [ $((i % JOBS)) -eq 0 ]; then wait; fi
-done
-wait
+# a pool, not batches: the next file starts as soon as any one finishes
+printf '%s\n' "${FILES[@]}" | xargs -P "$JOBS" -I{} bash -c 'run_one "$1"' _ {}
+
+# remember this run's times for the next one's ordering (merge, keep the rest)
+{ cat "$OUT"/*.time 2>/dev/null
+  [ -f "$TIMES" ] && awk 'NR==FNR {seen[$1]=1; next} !($1 in seen)' <(cat "$OUT"/*.time 2>/dev/null) "$TIMES"
+} | sort > "$TIMES.new" && mv "$TIMES.new" "$TIMES"
 
 FAILED=()
 CHECKS=0

@@ -3,6 +3,7 @@
 .now on blocks -- NOT rebuilding the whole grid (checked via a marker we
 stash on the grid body that a real render() would wipe out)."""
 import os, subprocess, sys, tempfile, time
+from ssa_testkit import wait_up
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
 # run from a checkout on any machine; override with SSA_APP if it is elsewhere.
@@ -22,7 +23,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
 srv = subprocess.Popen(
     [sys.executable, "-c", "import app; app.app.run(port=5122, debug=False)"],
     cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(5122)
 
 FAIL = []
 def ck(c, l):

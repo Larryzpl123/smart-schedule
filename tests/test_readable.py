@@ -10,6 +10,7 @@
    so the page contradicted itself.
 """
 import os, subprocess, sys, tempfile, time
+from ssa_testkit import ready, renders, settle, wait_up
 
 # Where the app lives. Defaults to the folder next to this one, so the tests
 # run from a checkout on any machine; override with SSA_APP if it is elsewhere.
@@ -28,7 +29,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
 srv = subprocess.Popen(
     [sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
     cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 FAIL = []
 def ck(c, l):
@@ -109,7 +110,7 @@ try:
         # ---- 2. the time is visible without hovering -----------------------
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col")
-        pg.wait_for_timeout(600)
+        ready(pg)
 
         def first_class_block():
             return pg.evaluate("""() => {
@@ -182,8 +183,9 @@ try:
         # visual line, which pushed the line below it out of the block. So a
         # category label nobody needed cost you the course code.
         # Seven days across is the narrowest the desktop grid ever gets.
+        _n = renders(pg)
         pg.eval_on_selector("#daysSeg button[data-d='7']", "b => b.click()")
-        pg.wait_for_timeout(700)
+        settle(pg, _n)
         pg.mouse.move(2, 2)          # a hovered block is allowed to wrap
         pg.wait_for_timeout(200)
         wrapped = pg.evaluate("""() => {
@@ -234,18 +236,21 @@ try:
         ck(tip and "Calculus" in tip and ("AM" in tip or "PM" in tip),
            f"the block's tooltip has the whole of it ({tip!r})")
 
+        _n = renders(pg)
         pg.eval_on_selector("#daysSeg button[data-d='5']", "b => b.click()")
-        pg.wait_for_timeout(500)
+        settle(pg, _n)
 
         # ---- 3. the corner clock follows 12h/24h ---------------------------
+        _n = renders(pg)
         pg.eval_on_selector("#fmtSeg button[data-f='24h']", "b => b.click()")
-        pg.wait_for_timeout(300)
+        settle(pg, _n)
         t24 = pg.text_content("#cTime")
         ck(t24.strip().startswith("15:"), f"24h mode shows 15:xx ({t24!r})")
         ck("PM" not in t24, "with no AM/PM on it")
 
+        _n = renders(pg)
         pg.eval_on_selector("#fmtSeg button[data-f='12h']", "b => b.click()")
-        pg.wait_for_timeout(300)
+        settle(pg, _n)
         t12 = pg.text_content("#cTime")
         ck(t12.strip().startswith("3:") and "PM" in t12,
            f"12h mode shows 3:xx PM ({t12!r})")
@@ -259,7 +264,7 @@ try:
         # the saved @pref should set it on load, without touching the buttons
         pg.goto(BASE + "/app")
         pg.wait_for_selector("#gbody .col")
-        pg.wait_for_timeout(1200)
+        ready(pg)
         ck("PM" in pg.text_content("#cTime") or "AM" in pg.text_content("#cTime"),
            f"@pref time_format = 12h reaches the clock on load "
            f"({pg.text_content('#cTime')!r})")

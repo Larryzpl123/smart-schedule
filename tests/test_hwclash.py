@@ -7,6 +7,7 @@ with yellow text. Measured from what is actually painted: every chip, on
 every palette colour, in both themes, must stand at least delta E 25 from its
 block -- and only the chips that needed it change (the rest stay yellow)."""
 import os, subprocess, sys, tempfile, time, math
+from ssa_testkit import ready, wait_up
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir))
@@ -18,7 +19,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
     env.pop(k, None)
 srv = subprocess.Popen([sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
                        cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 FAIL = []
 def ck(c, l):
@@ -80,7 +81,7 @@ try:
                         [SEED, theme])
             pg.reload()
             pg.wait_for_selector("#gbody .col", timeout=8000)
-            pg.wait_for_timeout(400)
+            ready(pg)
             chips = pg.evaluate(PROBE)
             ck(len(chips) == len(hw), f"{theme}: every chip is drawn ({len(chips)}/{len(hw)})")
             worst = min(chips, key=lambda c: de(c["chip"], c["block"]))

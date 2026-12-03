@@ -7,6 +7,7 @@ Every animation frame of a deliberately slow load is sampled here: the year
 must never be anything but the current one, the links never without the
 clock, and a 24h student's clock must not start in 12h and flip."""
 import os, subprocess, sys, tempfile, time
+from ssa_testkit import ready, wait_up
 
 APP_DIR = os.environ.get("SSA_APP") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir))
@@ -18,7 +19,7 @@ for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"):
     env.pop(k, None)
 srv = subprocess.Popen([sys.executable, "-c", f"import app; app.app.run(port={PORT}, debug=False)"],
                        cwd=APP_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(3)
+wait_up(PORT)
 
 FAIL = []
 def ck(c, l):
@@ -108,7 +109,7 @@ try:
         pg.evaluate("s=>localStorage.setItem('ssa-local-schedule',s)", SEED.replace("@pref time_format = 24h", ""))
         pg.reload()
         pg.wait_for_selector("#gbody .col", timeout=15000)
-        pg.wait_for_timeout(300)
+        ready(pg)
         ck("M" in (pg.text_content("#cTime") or ""), f"without @pref the clock settles on 12h ({pg.text_content('#cTime')!r})")
         ctx.close()
 
