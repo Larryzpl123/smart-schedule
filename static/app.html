@@ -1581,7 +1581,10 @@ function daySpecs(d){
       const g=b.grades.toUpperCase();
       const mine = g==="ALL" || g.split(",").map(x=>x.trim()).includes(String(STU.grade));
       if(!mine)return;
-      push({kind:"final",color:finalColor(b.label,T),start:toMin(b.start),end:toMin(b.end),name:b.label,per:"Final Assessment"});
+      /* hwPeriod: homework can hang on a final too ("final: History
+         Assessment" in the @hw line), the same way it hangs on a class. */
+      push({kind:"final",color:finalColor(b.label,T),start:toMin(b.start),end:toMin(b.end),name:b.label,per:"Final Assessment",
+            hwPeriod:"final: "+b.label});
     });
   } else if(info&&info.type==="special"&&STU.special&&STU.special[info.name]){
     /* Convocation-style day: a fixed list of slots from the shared config.
@@ -1715,7 +1718,8 @@ function daySpecs(d){
     STU.events.forEach(ev=>{
       if(ev.allday)return;
       if(!eventOn(ev,d))return;
-      push({kind:"event",color:COLOR_MAP[ev.color]||ev.color||"#8b95a7",start:toMin(ev.start),end:toMin(ev.end),name:ev.name,per:"My event",srcKind:"event",src:ev.src,note:ev.note});
+      push({kind:"event",color:COLOR_MAP[ev.color]||ev.color||"#8b95a7",start:toMin(ev.start),end:toMin(ev.end),name:ev.name,per:"My event",srcKind:"event",src:ev.src,note:ev.note,
+            hwPeriod:"event: "+ev.name});
     });
   }
   /* Homework markers. Hung on a period letter, so find where that letter
@@ -1735,6 +1739,17 @@ function daySpecs(d){
       out.hw.push({h:h,cls:cls,start:toMin(st),end:toMin(en)});
     });
   }
+  /* Homework on a final or on one of my events ("final: History Assessment",
+     "event: Piano"): it sits on that block, whatever kind of day it is --
+     finals days are not cycle days, and events happen at weekends. Matched by
+     name on the day; if the event is renamed or gone, the item is not lost,
+     the list still shows it as having no place that day. */
+  (STU.hw||[]).forEach(h=>{
+    if(h.date!==k||!hwIsTarget(h.period))return;
+    const want=hwKey(h.period);
+    const b=out.blocks.find(x=>x.hwPeriod&&hwKey(x.hwPeriod)===want);
+    if(b)out.hw.push({h:h,cls:{name:b.name},start:b.start,end:b.end});
+  });
   /* School-wide / whole-grade events from the shared config. Drawn on any
      kind of day (a Homecoming can fall on an immersive day), but not on a day
      with no school at all. Grade filter matches @finals. */
@@ -1993,7 +2008,8 @@ function listRowsFor(d,scope){
       color:h.done?"#7f8794":"#ffb061",done:h.done,
       name:h.name,src:h.src,srcKind:"hw",note:h.note,
       find:[x.cls.name,x.cls.teacher,x.cls.room,h.proj].filter(Boolean).join(" "),
-      tag:`${h.when==="during"?"in class":"due"} \u00b7 ${h.period} ${x.cls.name}`
+      tag:`${h.when==="during"?(hwIsTarget(h.period)?"during":"in class"):"due"} \u00b7 `
+          +(hwIsTarget(h.period)?x.cls.name:`${h.period} ${x.cls.name}`)
           +(h.proj?` \u00b7 ${h.proj}`:"")});
   });
   /* Homework dated to a day its own period does not meet. The grid simply
@@ -2005,9 +2021,9 @@ function listRowsFor(d,scope){
     if(h.date!==dkey(d)||placed.indexOf(h.src)!==-1)return;
     rows.push({sort:-3,time:"\u2014",color:h.done?"#7f8794":"#ffb061",done:h.done,
       name:h.name,src:h.src,srcKind:"hw",note:h.note,
-      tag:`${h.when==="during"?"in class":"due"} \u00b7 ${h.period}`
-          +(h.proj?` \u00b7 ${h.proj}`:"")+" \u00b7 no class that day",
-      title:`${h.name} is dated to a day period ${h.period} does not meet, so `
+      tag:`${h.when==="during"?"in class":"due"} \u00b7 ${hwTargetName(h.period)}`
+          +(h.proj?` \u00b7 ${h.proj}`:"")+(hwIsTarget(h.period)?" \u00b7 not on the schedule that day":" \u00b7 no class that day"),
+      title:`${h.name} is dated to a day ${hwWhere(h.period)} is not on, so `
             +`it has no place on the grid.`});
   });
   sp.blocks.forEach(b=>{
@@ -2098,7 +2114,7 @@ async function renderList(){
     (STU.hw||[]).forEach(h=>{
       if(h.done||h.date>=todayKey)return;
       overdue.push({sort:0,time:h.date,color:"#ff6b6b",name:h.name,src:h.src,srcKind:"hw",
-        tag:`${h.when==="during"?"in class":"due"} \u00b7 ${h.period}`
+        tag:`${h.when==="during"?"in class":"due"} \u00b7 ${hwTargetName(h.period)}`
             +(h.proj?` \u00b7 ${h.proj}`:"")});
     });
     overdue.sort((a,b)=>a.time<b.time?-1:1);
@@ -2383,13 +2399,15 @@ function render(){
       hwEl.className="hw"+(h.when==="during"?" during":"")+(h.done?" done":"");
       hwEl.textContent=(h.done?"\u2713 ":(h.when==="during"?"\u25cf in class: ":"\u270e due: "))
                        +h.name+(h.proj?" \u00b7 "+h.proj:"");
-      hwEl.title=`${h.name} (${h.when==="during"?"do in class":"due before class"}, period ${h.period}, ${x.cls.name})`
+      hwEl.title=hwIsTarget(h.period)
+        ? `${h.name} (${h.when==="during"?"during":"before"} ${x.cls.name})`
+        : `${h.name} (${h.when==="during"?"do in class":"due before class"}, period ${h.period}, ${x.cls.name})`
         +(h.proj?` \u2014 part of ${h.proj}`:"")+`. Click for done / delete.`
         +(h.note?"\n\n"+h.note:"");
       if(h.note)hwEl.classList.add("hasnote");
       hwEl.dataset.src=h.src; hwEl.dataset.srckind="hw";
       const host=Array.from(col.querySelectorAll(".block")).find(bl =>
-        bl.dataset.period===h.period && Number(bl.dataset.start)===x.start);
+        hwKey(bl.dataset.period)===hwKey(h.period) && Number(bl.dataset.start)===x.start);
       if(host){
         const nameEl=host.querySelector(".bname");
         if(nameEl&&nameEl.nextSibling) host.insertBefore(hwEl,nameEl.nextSibling);
@@ -3385,7 +3403,7 @@ function buildICS(opts){
         const h=x.h;
         timed(d,x.start,x.start+15,
           (h.done?"\u2713 ":"")+(h.when==="during"?"In class: ":"Due: ")+h.name,
-          ["DESCRIPTION:"+icsEsc(`Period ${h.period} \u00b7 ${x.cls.name}`
+          ["DESCRIPTION:"+icsEsc((hwIsTarget(h.period)?x.cls.name:`Period ${h.period} \u00b7 ${x.cls.name}`)
              +(h.proj?` \u00b7 part of ${h.proj}`:"")+(h.note?"\n\n"+h.note:""))],
           `${k}|hw|${h.src}`);
       });
@@ -3394,7 +3412,7 @@ function buildICS(opts){
       (STU.hw||[]).forEach(h=>{
         if(h.date!==k||placed.indexOf(h.src)!==-1)return;
         allday(d,d,(h.done?"\u2713 ":"Due: ")+h.name,
-          ["DESCRIPTION:"+icsEsc(`Period ${h.period}`+(h.note?"\n\n"+h.note:""))],`${k}|hw|${h.src}`);
+          ["DESCRIPTION:"+icsEsc((hwIsTarget(h.period)?hwTargetName(h.period):`Period ${h.period}`)+(h.note?"\n\n"+h.note:""))],`${k}|hw|${h.src}`);
       });
     }
     if(opts.events){
@@ -3487,11 +3505,11 @@ function printRowsFor(d,opts){
   sp.hw.forEach(x=>{const h=x.h;placed.push(h.src);
     rows.push({sort:x.start+0.5,t:T(x.start),done:h.done,
       name:(h.done?"✓ ":"☐ ")+(h.when==="during"?"In class: ":"Due: ")+h.name,
-      sub:`${h.period} · ${x.cls.name}`+(h.proj?` · ${h.proj}`:""),color:"#ffb061",note:h.note});});
+      sub:(hwIsTarget(h.period)?x.cls.name:`${h.period} · ${x.cls.name}`)+(h.proj?` · ${h.proj}`:""),color:"#ffb061",note:h.note});});
   (STU.hw||[]).forEach(h=>{
     if(h.date!==k||placed.indexOf(h.src)!==-1)return;
     rows.push({sort:-0.5,t:"—",done:h.done,name:(h.done?"✓ ":"☐ ")+"Due: "+h.name,
-      sub:`${h.period} · no class that day`,color:"#ffb061",note:h.note});
+      sub:`${hwTargetName(h.period)} · `+(hwIsTarget(h.period)?"not on the schedule that day":"no class that day"),color:"#ffb061",note:h.note});
   });
   rows.sort((a,b)=>a.sort-b.sort);
   if(!opts.notes)rows.forEach(r=>{r.note=null;});
@@ -3955,9 +3973,19 @@ function parseEventSrc(src){
   ev.once=/^\d{4}-\d{2}-\d{2}$/.test(when);
   return ev;
 }
+/* What homework hangs on: a period letter (A-H), or "final: History
+   Assessment" / "event: Piano" -- a final or one of my own events. */
+function hwIsTarget(per){return /^(final|event):/i.test(String(per||"").trim());}
+function hwTargetName(per){return hwIsTarget(per)?String(per).replace(/^(final|event):\s*/i,""):per;}
+function hwWhere(per){return hwIsTarget(per)?hwTargetName(per):"period "+per;}
+/* one spelling for matching: "Final:  History assessment" finds the final */
+function hwKey(per){
+  const s=String(per||"").trim();
+  return hwIsTarget(s)?s.toLowerCase().replace(/^(final|event):\s*/,"$1: ").replace(/\s+/g," "):s;
+}
 function parseHwSrc(src){
   const p=String(src||"").split(" - ").map(x=>x.trim());
-  if(p.length<4||!/^[A-H]$/.test(p[0]))return null;
+  if(p.length<4||!(/^[A-H]$/.test(p[0])||hwIsTarget(p[0])))return null;
   const tail=p.slice(4).filter(x=>x!=="");
   return {period:p[0],when:(p[1]||"before").toLowerCase(),name:p[2],date:p[3],
           done:tail.some(x=>x.toLowerCase()==="done"),
@@ -3968,6 +3996,12 @@ function parseHwSrc(src){
    destroying with the same gesture is a trap, and adjusting something you had
    just added meant opening the whole edit form. Now the gesture opens this,
    and Delete is a button inside it. */
+/* "due before class" / "do in class" reads wrong on a final or an event. */
+function qWhenLabels(per){
+  const t=hwIsTarget(per), o=document.getElementById("qWhen").options;
+  o[0].textContent=t?"before it":"due before class";
+  o[1].textContent=t?"during it":"do in class";
+}
 function openEdit(kind,src){
   if(!EDITABLE){setStatus("Log in first.");return;}
   if(!STU){setStatus("Add your schedule first, in Edit my schedule.");return;}
@@ -4025,7 +4059,13 @@ function openEdit(kind,src){
       o.textContent=c&&c.name&&c.name!=="Unscheduled"?`${L}: ${c.name}`:L;
       sel.appendChild(o);
     });
+    if(hwIsTarget(parsed.period)){
+      const o=document.createElement("option");o.value=parsed.period;
+      o.textContent=(/^final/i.test(parsed.period)?"Final: ":"Event: ")+hwTargetName(parsed.period);
+      sel.insertBefore(o,sel.firstChild);
+    }
     sel.value=parsed.period;
+    qWhenLabels(parsed.period);
     document.getElementById("qWhen").value=parsed.when;
     document.getElementById("qDateIn").value=parsed.date;
   } else {
@@ -4105,6 +4145,7 @@ function openQuick(ctx){
   document.getElementById("qSave").textContent="Add";
   document.getElementById("qTitle").textContent =
     hw ? `Homework for ${ctx.cname}` : "New event";
+  if(hw)qWhenLabels(ctx.period);
   document.getElementById("qWhatLbl").textContent = hw ? "What" : "What";
   document.getElementById("qName").value="";
   document.getElementById("qTimeRow").style.display = hw ? "none" : "";
@@ -4310,6 +4351,18 @@ document.getElementById("qSave").onclick=async()=>{
       {kind:QCTX.kind, line:QCTX.src, newline:line,
        note:document.getElementById("qNote").value});
     if(!body.ok){document.getElementById("qMsg").textContent=body.error||"Couldn't save that.";return;}
+    /* Homework hangs on an event by its name, so a renamed event takes its
+       homework along -- otherwise it would quietly fall off the grid. */
+    if(QCTX.kind==="event"){
+      const was=(QCTX.shape&&QCTX.shape.name)||"", now=(parseEventSrc(line)||{}).name||"";
+      if(was&&now&&was!==now){
+        const key=hwKey("event: "+was);
+        for(const h of (STU.hw||[]).filter(h=>hwKey(h.period)===key)){
+          const p=h.src.split(" - "); p[0]="event: "+now;
+          await api("/api/quick-edit",{kind:"hw",line:h.src,newline:p.join(" - "),note:h.note||""});
+        }
+      }
+    }
     qDlg.close(); await reloadMine(); setStatus("Saved.");
     return;
   }
@@ -4408,6 +4461,17 @@ function openItemMenu(el,ev){
     b1.textContent=done?"\u21ba Mark not done":"\u2713 Mark done";
     b1.onclick=()=>{closeHwMenu();quickDone(src,!done);};
     m.appendChild(b1);
+  }
+  /* Homework on one of my events (things to bring, prep to do). A class or a
+     final gets it by double-click, but double-clicking an event edits it, so
+     here it is a menu item -- for the event on the day that was clicked. */
+  const evCol=kind==="event"&&el.classList.contains("block")&&el.dataset.period&&el.closest(".col[data-k]");
+  if(evCol){
+    const bH=document.createElement("button");
+    bH.textContent="\u270e Add homework\u2026";
+    bH.onclick=()=>{closeHwMenu();openQuick({kind:"hw",dateKey:evCol.dataset.k,
+      period:el.dataset.period,cname:el.dataset.cname||hwTargetName(el.dataset.period)});};
+    m.appendChild(bH);
   }
   const bE=document.createElement("button");
   bE.textContent="\u270e Edit\u2026";

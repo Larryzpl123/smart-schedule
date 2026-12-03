@@ -152,6 +152,9 @@
           weekday and no day of the month.<br><br>
           <b style="color:var(--ink)">Homework</b>{% if caps.hw != "Infinity" %} (max {{ caps.hw }}){% endif %} hangs on a class letter, not a time:<br>
           <code>@hw A - before - Read ch.4 - 2026-09-10</code> (<code>before</code> or <code>during</code>)<br>
+          Or on a final, or on one of your events, by its name:<br>
+          <code>@hw final: History Assessment - before - Review units 1-5 - 2026-12-17</code><br>
+          <code>@hw event: Piano - before - Bring the Bach - 2026-11-20</code><br>
           Two optional fields on the end: which project it belongs to, and
           <code>done</code>:<br>
           <code>@hw E - before - Prospectus - 2026-09-25 - US History Paper - done</code><br><br>
@@ -869,7 +872,9 @@ function refreshProjOptions(){
 /* ---------------- homework ---------------- */
 function parseHwLine(line){
   const p=String(line||"").split(" - ").map(x=>x.trim());
-  if(p.length<4||p.length>6||!/^[A-H]$/.test(p[0])||!/^\d{4}-\d{2}-\d{2}$/.test(p[3]))return null;
+  // p[0]: a period letter, or "final: History Assessment" / "event: Piano"
+  if(p.length<4||p.length>6||!(/^[A-H]$/.test(p[0])||/^(final|event):\s*\S/i.test(p[0]))
+     ||!/^\d{4}-\d{2}-\d{2}$/.test(p[3]))return null;
   const when=p[1].toLowerCase();
   if(when!=="before"&&when!=="during")return null;
   // optional tail, either order: which project this belongs to, and "done"
@@ -891,7 +896,13 @@ function hwRow(line){
     wrap.appendChild(tag);wrap.appendChild(inp);wrap.appendChild(delBtn(wrap));
     document.getElementById("hwRows").appendChild(wrap);return wrap;
   }
-  const per=mkSel(periodOptions(),h.period,"9rem");per.className="hw_per";
+  /* Homework made on a final or an event (double-click on the schedule)
+     keeps that target: it gets an option of its own, or the select would fall
+     back to "A" and a Form save would move it onto a class. */
+  const opts=periodOptions();
+  if(/^(final|event):/i.test(h.period))
+    opts.unshift([h.period,(/^final/i.test(h.period)?"Final: ":"Event: ")+h.period.replace(/^(final|event):\s*/i,"")]);
+  const per=mkSel(opts,h.period,"9rem");per.className="hw_per";
   const when=mkSel([["before","due before class"],["during","do in class"]],h.when,"9rem");
   when.className="hw_when";
   const name=mkInput(h.name,"What is it?",true);name.className="hw_name";
