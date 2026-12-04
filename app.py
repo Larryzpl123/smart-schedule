@@ -2262,9 +2262,12 @@ def check_shared(text):
                 errors.append(f"Line {n}: {bad}.")
 
         elif line.startswith("@finals"):
-            if not re.match(r"^@finals\s+\d{2}\.\d{2}\s*\|[^|]+\|.*-\s*\d{1,2}:\d{2}-\d{1,2}:\d{2}\s*$", line):
+            # optional "| course: NAME" at the end: only students taking it see it
+            if not re.match(r"^@finals\s+\d{2}\.\d{2}\s*\|[^|]+\|.*-\s*\d{1,2}:\d{2}-\d{1,2}:\d{2}"
+                            r"\s*(\|\s*course:\s*\S.*)?$", line, re.I):
                 errors.append(f"Line {n}: @finals should look like "
-                              f"'@finals 12.17 | 11,12 | History Assessment - 08:30-10:00'.")
+                              f"'@finals 12.17 | 11,12 | History Assessment - 08:30-10:00' "
+                              f"(optionally ending '| course: Personal Finance').")
 
         elif line.startswith("@"):
             # Every parser in this app ignores what it does not recognise, so a

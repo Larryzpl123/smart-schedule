@@ -129,6 +129,37 @@ try:
            and cols.get("Tech") and cols.get("Science")
            and cols.get("English") == cols.get("Playwriting") and len({cols.get("History"), cols.get("Math"), cols.get("English")}) == 3,
            f"finals take their subject's class colour ({cols})")
+        # ---- Personal Finance (1 hour, Wed 12/16 1:30): only for students taking it ----
+        pf = {}
+        for who, sched in (("taking it", student("27 - Junior").replace(
+                               "B - Art Core - AR100 - 2 - Ms. Delgado - BC Studio - cyan - Ea",
+                               "B - Personal Finance - EC210 - 1 - Ms. Delgado - R 105 - teal - Ea")),
+                           ("not taking it", student("27 - Junior"))):
+            pg = b.new_page(viewport={"width": 1280, "height": 1000})
+            pg.on("pageerror", lambda e: errs.append(str(e)))
+            pg.clock.install(time="2026-12-16T14:00:00Z")
+            pg.goto(BASE + "/local/app")
+            pg.evaluate("s=>{localStorage.setItem('ssa-local-schedule',s);"
+                        "localStorage.setItem('ssa-local-install','off');"
+                        "localStorage.setItem('ssa-local-remind','off');}", sched)
+            pg.reload()
+            ready(pg)
+            pf[who] = pg.evaluate("""() => { const c = document.querySelector("#gbody .col[data-k='2026-12-16']");
+              const b = Array.from(c.querySelectorAll('.block')).find(x => x.textContent.includes('Personal Finance Exam'));
+              return {blocks: Array.from(c.querySelectorAll('.block:not(.dayfull) .bname')).map(x => x.textContent),
+                      time: b ? (b.querySelector('.btime') || {}).textContent : null,
+                      color: b ? getComputedStyle(b).backgroundColor : null,
+                      teal: (() => { const t = document.createElement('div'); t.style.background = COLOR_MAP.teal;
+                                     document.body.appendChild(t); const v = getComputedStyle(t).backgroundColor; t.remove(); return v; })()}; }""")
+            pg.close()
+        t, n = pf["taking it"], pf["not taking it"]
+        ck(t["time"] and "13:30" in t["time"] and "14:30" in t["time"],
+           f"a student taking Personal Finance sees its exam, 13:30-14:30 ({t['blocks']}, {t['time']})")
+        ck(t["color"] == t["teal"], f"in the colour of their Personal Finance class ({t['color']} vs teal {t['teal']})")
+        ck(any(x.startswith("English Assessment") for x in t["blocks"]), "alongside the English paper at 13:30")
+        ck(not any("Personal Finance" in x for x in n["blocks"]),
+           f"a student not taking it does not see it ({n['blocks']})")
+
         # ---- Spring 2027: PREDICTED (patch 68), until the school announces it ----
         sp = {}
         for form in ("27 - Junior", "29 - Freshman"):

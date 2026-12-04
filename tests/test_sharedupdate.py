@@ -187,6 +187,20 @@ try:
     _, p = post(adm, "/admin/shared/update", {"name": "2026-01-07-insert.txt", "base": shared_update.fingerprint(now())})
     ck(now().count("Third Paper") == 1, f"so applying it again does not add the lines twice ({now().count('Third Paper')})")
 
+    # ---- a course-only final ("| course: NAME") passes the schedule.txt check ----
+    upd("2026-01-08-course.txt", f"""# A final for one course only
+<<<<<<< replace
+@finals 06.03 | ALL | Third Paper - 08:30-10:00
+=======
+@finals 06.03 | ALL | Third Paper - 08:30-10:00
+@finals 06.03 | ALL | Personal Finance Exam - 13:30-14:30 | course: Personal Finance
+>>>>>>>
+""")
+    _, page = get(adm, "/admin/shared")
+    _, p = post(adm, "/admin/shared/update", {"name": "2026-01-08-course.txt", "base": base_of(page)})
+    ck("course: Personal Finance" in now() and "Applied" in p,
+       f"a final limited to one course is accepted ({status(page, '2026-01-08-course.txt')})")
+
     # ---- a file saved from the textarea has Windows line endings ----
     open(SCHED, "w", encoding="utf-8", newline="").write(want.replace("\n", "\r\n"))
     upd("2026-01-06-crlf.txt", """# After a textarea save

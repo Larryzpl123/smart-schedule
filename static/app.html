@@ -1168,7 +1168,10 @@ function parseStudent(txt){
       continue;
     }
     noteTo=null;
-    if(line.startsWith("@finals")){const m=line.match(/^@finals\s+(\d{2}\.\d{2})\s*\|\s*([^|]+?)\s*\|\s*(.*?)\s*-\s*(\d{1,2}:\d{2})-(\d{1,2}:\d{2})/);if(m){s.finals=s.finals||{};(s.finals[m[1]]=s.finals[m[1]]||[]).push({grades:m[2].trim(),label:m[3].trim(),start:m[4],end:m[5]});}continue;}
+    /* Optional last field "| course: Personal Finance": only students who
+       take that course see this one (a 1-hour exam for one elective would
+       otherwise sit on everybody's Wednesday afternoon). */
+    if(line.startsWith("@finals")){const m=line.match(/^@finals\s+(\d{2}\.\d{2})\s*\|\s*([^|]+?)\s*\|\s*(.*?)\s*-\s*(\d{1,2}:\d{2})-(\d{1,2}:\d{2})\s*(?:\|\s*course:\s*(.+?))?\s*$/i);if(m){s.finals=s.finals||{};(s.finals[m[1]]=s.finals[m[1]]||[]).push({grades:m[2].trim(),label:m[3].trim(),start:m[4],end:m[5],course:(m[6]||"").trim()});}continue;}
     if(line.startsWith("@term")){const m=line.match(/^@term\s+(.*?)\s*=\s*(\d{2}\.\d{2})-(\d{2}\.\d{2})/);if(m){curTerm={label:m[1],from:m[2],to:m[3],classes:{},imm:null,sports:[]};s.terms.push(curTerm);}continue;}
     if(line.startsWith("@immersive")){const p=line.replace("@immersive","").trim().split(" - ").map(x=>x.trim());const im={name:p[0],num:p[1],teacher:p[2],room:p[3],color:p[4]||"indigo"};if(s.terms.length){ensureTerm().imm=im;}else s.imm=im;continue;}
     if(line.startsWith("@imm_block")){const p=line.replace("@imm_block","").trim().split(" - ").map(x=>x.trim());const r=(p[1]||"").split("-");if(r.length===2)s.immBlocks.push({label:p[0],start:r[0],end:r[1]});continue;}
@@ -1585,9 +1588,18 @@ function daySpecs(d){
       const g=b.grades.toUpperCase();
       const mine = g==="ALL" || g.split(",").map(x=>x.trim()).includes(String(STU.grade));
       if(!mine)return;
+      /* A course-only final: shown only if this term has a class whose name
+         contains the course, and in that class's colour. */
+      let col=null;
+      if(b.course){
+        const want=b.course.toLowerCase();
+        const cls=Object.values((T&&T.classes)||{}).find(c=>c&&c.name&&c.name!=="Unscheduled"&&c.name.toLowerCase().includes(want));
+        if(!cls)return;
+        col=COLOR_MAP[cls.color]||cls.color||null;
+      }
       /* hwPeriod: homework can hang on a final too ("final: History
          Assessment" in the @hw line), the same way it hangs on a class. */
-      push({kind:"final",color:finalColor(b.label,T),start:toMin(b.start),end:toMin(b.end),name:b.label,per:"Final Assessment",
+      push({kind:"final",color:col||finalColor(b.label,T),start:toMin(b.start),end:toMin(b.end),name:b.label,per:"Final Assessment",
             hwPeriod:"final: "+b.label});
     });
   } else if(info&&info.type==="special"&&STU.special&&STU.special[info.name]){

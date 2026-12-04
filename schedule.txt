@@ -57,6 +57,7 @@
 
 # ---- Semester finals / final assessments ----
 # Grade-aware. Format: @finals MM.DD | grades | Label - HH:MM-HH:MM
+# Optional last field "| course: NAME": only students taking that course see it.
 # grades = ALL, or a list like 9,10 or 11,12. App shows blocks matching student's grade.
 # Fall 2026 (school's schedule, Dec 2026). Upper form (11,12) English Wed
 # afternoon / History Thu morning; lower form (9,10) the other way round.
@@ -64,6 +65,7 @@
 @finals 12.16 | ALL | Tech & Design Assessment - 11:00-12:30
 @finals 12.16 | 11,12 | English Assessment - 13:30-15:00
 @finals 12.16 | 9,10 | History Assessment - 13:30-15:00
+@finals 12.16 | ALL | Personal Finance Exam - 13:30-14:30 | course: Personal Finance
 @finals 12.17 | 11,12 | History Assessment - 08:30-10:00
 @finals 12.17 | 9,10 | English Assessment - 08:30-10:00
 @finals 12.17 | ALL | Art Assessment - 11:00-12:30
