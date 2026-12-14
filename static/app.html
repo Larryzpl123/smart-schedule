@@ -264,6 +264,12 @@ html.ssa-booting *,html.ssa-booting *::before,html.ssa-booting *::after{transiti
   .mmore{color:var(--ink-dim);font-size:.6rem;margin-top:.15rem}
 
   .block{position:absolute;left:4px;right:4px;border-radius:8px;padding:.35rem .45rem;overflow:hidden;border:1px solid var(--blkborder);background:var(--blk,#222);color:var(--blkink);font-size:.66rem;line-height:1.18;transition:.15s;cursor:pointer}
+  /* A final in a department the student takes nothing in: still there (the
+     course-number guess can miss -- Economics counts as History, Psychology as
+     Science), but only as an outline, so their own exams stand out. */
+  /* the border mixes the department colour with grey: the light theme's
+     department colours are pastels that vanish as a dashed line on white */
+  .block.ghost{background:transparent;border:1.5px dashed color-mix(in srgb,var(--blk,#8b95a7) 45%,var(--ink-dim));color:var(--ink-dim)}
   .block .bextra{max-height:0;opacity:0;overflow:hidden;transition:opacity .25s ease,max-height .25s ease}
   /* min-height only, never height:auto. A block taller than 96px was being
      SHRUNK by hovering it, which moved the pointer off the bottom of it, which
@@ -1567,6 +1573,22 @@ const FINAL_DEPTS=[
   ["Tech",/^(TD|EG|DE)/i,"orange"], ["History",/^HI/i,"yellow"], ["English",/^EN/i,"blue"],
   ["Math",/^MA/i,"red"], ["Science",/^(BI|CH|PH|SC|ES|AS)/i,"green"], ["Art",/^AR/i,"cyan"],
   ["Music",/^MU/i,"teal"]];
+/* The student's own courses in a final's department -- same course-number
+   rule as finalColor() -- one per name (Adv. Biology meets as D and G, it is
+   still one course). Used to name the block after the course: "Adv. Biology
+   Final", with the department ("Science Assessment") in the small line. */
+function finalDept(label){
+  return FINAL_DEPTS.find(([name])=>String(label||"").toLowerCase().startsWith(name.toLowerCase()))||null;
+}
+function finalCourses(label,T){
+  const dep=finalDept(label);
+  if(!dep)return [];
+  const seen=new Set(), out=[];
+  Object.values((T&&T.classes)||{}).forEach(c=>{
+    if(c&&c.num&&c.name&&c.name!=="Unscheduled"&&dep[1].test(c.num)&&!seen.has(c.name)){seen.add(c.name);out.push(c);}
+  });
+  return out;
+}
 function finalColor(label,T){
   const dep=FINAL_DEPTS.find(([name])=>String(label||"").toLowerCase().startsWith(name.toLowerCase()));
   if(!dep)return "#ff9ad2";
@@ -1590,17 +1612,27 @@ function daySpecs(d){
       if(!mine)return;
       /* A course-only final: shown only if this term has a class whose name
          contains the course, and in that class's colour. */
-      let col=null;
+      let col=null, name=b.label, ghost=false;
       if(b.course){
         const want=b.course.toLowerCase();
         const cls=Object.values((T&&T.classes)||{}).find(c=>c&&c.name&&c.name!=="Unscheduled"&&c.name.toLowerCase().includes(want));
         if(!cls)return;
         col=COLOR_MAP[cls.color]||cls.color||null;
+        name=cls.name+" Final";
+      } else {
+        /* Named after the student's own course(s) in that department; a
+           department they take nothing in keeps the school's label. */
+        const mine=finalCourses(b.label,T);
+        if(mine.length)name=mine.map(c=>c.name).join(" / ")+" Final";
+        else if(finalDept(b.label))ghost=true;      // the make-up slot has no department: stays solid
       }
-      /* hwPeriod: homework can hang on a final too ("final: History
-         Assessment" in the @hw line), the same way it hangs on a class. */
-      push({kind:"final",color:col||finalColor(b.label,T),start:toMin(b.start),end:toMin(b.end),name:b.label,per:"Final Assessment",
-            hwPeriod:"final: "+b.label});
+      /* hwPeriod stays the school's label ("final: History Assessment"), so
+         homework on a final does not depend on how the block is named. */
+      /* The department goes on its own small line (where a class shows
+         "AR100 \u00b7 2"): squeezed in beside the time it was dropped whenever
+         the column was narrow. Not repeated when the name already says it. */
+      push({kind:"final",color:col||finalColor(b.label,T),start:toMin(b.start),end:toMin(b.end),name:name,
+            num:name!==b.label?b.label:"",hwPeriod:"final: "+b.label,ghost:ghost});
     });
   } else if(info&&info.type==="special"&&STU.special&&STU.special[info.name]){
     /* Convocation-style day: a fixed list of slots from the shared config.
@@ -2056,7 +2088,7 @@ function listRowsFor(d,scope){
       tag:b.kind==="class"?(b.per||"class"):
           b.kind==="sport"?"athletics":
           b.kind==="public"?"school event":
-          b.kind==="final"?"final":
+          b.kind==="final"?(b.ghost?"final \u00b7 none of your courses":"final"):
           b.kind==="event"?"event":(b.per||"")});
   });
   rows.sort((a,b)=>a.sort-b.sort);
@@ -2670,7 +2702,7 @@ function updateNowBar(){
 
 function addBlock(col,k,todayKey,nowMin,o){
   const top=(o.start-AX_START)*PX_PER_MIN, dur=(o.end-o.start)*PX_PER_MIN;
-  const blk=document.createElement("div");blk.className="block"+(o.fixed?" fixed":"");
+  const blk=document.createElement("div");blk.className="block"+(o.fixed?" fixed":"")+(o.ghost?" ghost":"");
   blk.dataset.start=o.start;blk.dataset.end=o.end;
   if(o.hwPeriod){blk.dataset.period=o.hwPeriod;blk.dataset.cname=o.name;}
   if(o.src){blk.dataset.src=o.src;blk.dataset.srckind=o.srcKind;}

@@ -55,6 +55,12 @@ DAY = """k => { const c = document.querySelector(`#gbody .col[data-k='${k}']`);
   const h = Array.from(document.querySelectorAll('#ghead .dcell')).find(x => x.textContent.includes(k.slice(5).replace('-', ' ')) );
   return { blocks: c ? Array.from(c.querySelectorAll('.block:not(.dayfull)')).map(b =>
              b.querySelector('.bname').textContent + ' ' + (b.querySelector('.btime') || {}).textContent) : null,
+           // a final: its big name is the student's course, the department on its own
+           // small line (.bnum, where a class shows "AR100 · 2") -- or the name itself,
+           // when the block already carries the school's label
+           labeled: c ? Array.from(c.querySelectorAll('.block:not(.dayfull)')).map(b =>
+             ((b.querySelector('.bnum') || b.querySelector('.bname')).textContent) + ' | ' + b.querySelector('.bname').textContent
+             + ' | ' + (b.querySelector('.btime') || {}).textContent + (b.classList.contains('ghost') ? ' | ghost' : '')) : null,
            info: (typeof DAYMAP !== 'undefined' && DAYMAP[k]) ? DAYMAP[k] : null }; }"""
 
 try:
@@ -80,7 +86,8 @@ try:
             if form == "27 - Junior":
                 res["colors"] = pg.evaluate("""() => { const out = {};
                   document.querySelectorAll('#gbody .block:not(.dayfull)').forEach(b => {
-                    const n = b.querySelector('.bname').textContent.split(' ')[0];
+                    const dep = (b.querySelector('.bnum') || {}).textContent || '';
+                    const n = (dep.endsWith('Assessment') ? dep : b.querySelector('.bname').textContent).split(' ')[0];
                     out[n] = getComputedStyle(b).backgroundColor; });
                   return out; }""")
             pg.close()
@@ -92,7 +99,7 @@ try:
         ck(all(up[k]["info"]["cycle"] is None for k in FIN), "and not cycle days")
 
         def has(day, name, t):
-            return any(x.startswith(name) and t in x for x in day["blocks"])
+            return any(x.startswith(name) and t in x for x in day["labeled"])
         # the whole timetable, upper form
         want = {"2026-12-16": [("Science Assessment", "08:30"), ("Tech & Design Assessment", "11:00"), ("English Assessment", "13:30")],
                 "2026-12-17": [("History Assessment", "08:30"), ("Art Assessment", "11:00"), ("Math Assessment", "13:30")],
@@ -100,16 +107,18 @@ try:
         for k, papers in want.items():
             ck(all(has(up[k], n, t) for n, t in papers) and len(up[k]["blocks"]) == 3,
                f"upper former, {k}: {', '.join(n.split(' Assessment')[0] + ' ' + t for n, t in papers)} ({up[k]['blocks']})")
-        ck(not any(x.startswith("History Assessment") for x in up["2026-12-16"]["blocks"])
-           and not any(x.startswith("English Assessment") for x in up["2026-12-17"]["blocks"]),
+        ck(not any(x.startswith("History Assessment") for x in up["2026-12-16"]["labeled"])
+           and not any(x.startswith("English Assessment") for x in up["2026-12-17"]["labeled"]),
            "and not the lower formers' papers")
-        ck(not [x for k in FIN for x in up[k]["blocks"]
-                if x.split(" ")[0] in ("Game", "French", "Adv.", "Playwriting", "Linear", "Revolution")],
-           "no ordinary classes drawn on finals days")
+        # an ordinary class's small line is its period and lunch track ("H - Ea");
+        # a final's is its department -- so this holds now finals carry course names
+        import re as _re
+        ck(not [x for k in FIN for x in up[k]["labeled"] if _re.search(r"[A-H] - (Ea|La)", x)],
+           f"no ordinary classes drawn on finals days ({[x for k in FIN for x in up[k]['labeled'] if _re.search(r'[A-H] - (Ea|La)', x)]})")
         # lower form: History and English swapped, everything else the same
         ck(has(low["2026-12-16"], "History Assessment", "13:30") and has(low["2026-12-17"], "English Assessment", "08:30")
-           and not any(x.startswith("English Assessment") for x in low["2026-12-16"]["blocks"])
-           and not any(x.startswith("History Assessment") for x in low["2026-12-17"]["blocks"]),
+           and not any(x.startswith("English Assessment") for x in low["2026-12-16"]["labeled"])
+           and not any(x.startswith("History Assessment") for x in low["2026-12-17"]["labeled"]),
            f"9th grade: History Wed afternoon, English Thu morning ({low['2026-12-16']['blocks']}, {low['2026-12-17']['blocks']})")
         ck(has(low["2026-12-16"], "Science Assessment", "08:30") and has(low["2026-12-18"], "World Language Assessment", "08:30"),
            "and the shared papers at the same times")
@@ -129,6 +138,34 @@ try:
            and cols.get("Tech") and cols.get("Science")
            and cols.get("English") == cols.get("Playwriting") and len({cols.get("History"), cols.get("Math"), cols.get("English")}) == 3,
            f"finals take their subject's class colour ({cols})")
+        # ---- named after the student's own course, department in the small line ----
+        def named(day, dept):
+            r = [x.split(" | ") for x in day["labeled"] if x.startswith(dept)]
+            return (r[0][1], len(r[0]) > 3) if r else (None, None)
+        got = {d: named(up[k], d) for k, d in (("2026-12-17", "History Assessment"), ("2026-12-16", "Science Assessment"),
+               ("2026-12-17", "Math Assessment"), ("2026-12-16", "English Assessment"), ("2026-12-18", "World Language Assessment"),
+               ("2026-12-17", "Art Assessment"), ("2026-12-18", "Computer Science Assessment"), ("2026-12-16", "Tech & Design Assessment"))}
+        ck(got["History Assessment"] == ("Revolution in Ancient Rome Final", False)
+           and got["Math Assessment"] == ("Linear Algebra Final", False)
+           and got["English Assessment"] == ("Playwriting Final", False)
+           and got["World Language Assessment"] == ("French 3 Final", False)
+           and got["Art Assessment"] == ("Art Core Final", False)
+           and got["Computer Science Assessment"] == ("Game Design Final", False),
+           f"each final is named after the student's own course, the department in the small line ({got})")
+        ck(got["Science Assessment"] == ("Adv. Biology Final", False),
+           f"a course that meets twice (Adv. Biology, D and G) is named once ({got['Science Assessment']})")
+        ck(got["Tech & Design Assessment"] == ("Tech & Design Assessment", True),
+           f"a department the student takes nothing in: the school's name, drawn as an outline ({got['Tech & Design Assessment']})")
+        ck(not any(x.endswith("| ghost") for x in up["2026-12-18"]["labeled"] if x.startswith("Conflict")),
+           "the make-up slot is not an outline (it belongs to no department)")
+        two = pg_two = None
+        pg = b.new_page(); pg.goto(BASE + "/sample"); ready(pg)
+        two = pg.evaluate("""() => finalCourses('Science Assessment', {classes: {A: {name: 'Physics', num: 'PH300'},
+                 B: {name: 'Chemistry', num: 'CH200'}, C: {name: 'Physics', num: 'PH300'}, D: {name: 'French 3', num: 'FR300'}}})
+                 .map(c => c.name).join(' / ') + ' Final'""")
+        pg.close()
+        ck(two == "Physics / Chemistry Final", f"two courses in one department are both named ({two!r})")
+
         # ---- Personal Finance (1 hour, Wed 12/16 1:30): only for students taking it ----
         pf = {}
         for who, sched in (("taking it", student("27 - Junior").replace(
@@ -156,7 +193,7 @@ try:
         ck(t["time"] and "13:30" in t["time"] and "14:30" in t["time"],
            f"a student taking Personal Finance sees its exam, 13:30-14:30 ({t['blocks']}, {t['time']})")
         ck(t["color"] == t["teal"], f"in the colour of their Personal Finance class ({t['color']} vs teal {t['teal']})")
-        ck(any(x.startswith("English Assessment") for x in t["blocks"]), "alongside the English paper at 13:30")
+        ck(any(x == "Playwriting Final" for x in t["blocks"]), f"alongside the English paper at 13:30 ({t['blocks']})")
         ck(not any("Personal Finance" in x for x in n["blocks"]),
            f"a student not taking it does not see it ({n['blocks']})")
 

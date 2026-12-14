@@ -71,8 +71,8 @@ try:
         # ---- a final: double-click it ----
         hist().dblclick()
         pg.wait_for_timeout(300)
-        ck(dlg_open() and "History Assessment" in (pg.text_content("#qTitle") or ""),
-           f"double-clicking a final opens homework for it ({pg.text_content('#qTitle')!r}, {pg.text_content('#status')!r})")
+        ck(dlg_open() and "Revolution in Ancient Rome Final" in (pg.text_content("#qTitle") or ""),
+           f"double-clicking a final opens homework for it, by the student's course ({pg.text_content('#qTitle')!r}, {pg.text_content('#status')!r})")
         ck(pg.evaluate("document.getElementById('qWhen').options[0].textContent") == "before it",
            "and asks 'before it / during it', not 'due before class'")
         pg.fill("#qName", "Review units 1-5")
@@ -141,7 +141,7 @@ try:
         settle(pg, _n)
         rows = pg.evaluate("Array.from(document.querySelectorAll('.lrow')).map(r => r.textContent)")
         hrow = [r for r in rows if "Review units 1-6" in r]
-        ck(hrow and "History Assessment" in hrow[0] and "period" not in hrow[0].lower(),
+        ck(hrow and "Revolution in Ancient Rome Final" in hrow[0] and "period" not in hrow[0].lower(),
            f"the list shows it under the History final ({hrow[:1]})")
         pg.click("#viewSeg button[data-v=week]")
 
