@@ -156,8 +156,28 @@ try:
            f"a course that meets twice (Adv. Biology, D and G) is named once ({got['Science Assessment']})")
         ck(got["Tech & Design Assessment"] == ("Tech & Design Assessment", True),
            f"a department the student takes nothing in: the school's name, drawn as an outline ({got['Tech & Design Assessment']})")
-        ck(not any(x.endswith("| ghost") for x in up["2026-12-18"]["labeled"] if x.startswith("Conflict")),
-           "the make-up slot is not an outline (it belongs to no department)")
+        mk = [x for x in up["2026-12-18"]["labeled"] if x.startswith("Conflict")]
+        ck(mk and mk[0].endswith("| ghost"),
+           f"no two courses in one department (Adv. Biology twice is one course): the make-up slot is an outline ({mk})")
+        # two different science courses: one of them is sat in the conflict slot, so it is solid
+        pg = b.new_page(viewport={"width": 1280, "height": 1000})
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.clock.install(time="2026-12-16T14:00:00Z")
+        pg.goto(BASE + "/local/app")
+        pg.evaluate("s=>{localStorage.setItem('ssa-local-schedule',s);localStorage.setItem('ssa-local-install','off');"
+                    "localStorage.setItem('ssa-local-remind','off');}",
+                    student("27 - Junior").replace("G - Adv. Biology - BI400 - 1 - Mr. Bennett - MC 222 - green - La",
+                                                   "G - Chemistry - CH300 - 1 - Ms. Okoro - MC 109 - green - La"))
+        pg.reload()
+        ready(pg)
+        two_sci = pg.evaluate(DAY, "2026-12-18")["labeled"]
+        sci = pg.evaluate(DAY, "2026-12-16")["labeled"]
+        pg.close()
+        mk2 = [x for x in two_sci if x.startswith("Conflict")]
+        ck(mk2 and not mk2[0].endswith("| ghost"),
+           f"two science courses (Adv. Biology and Chemistry): the make-up slot is solid ({mk2})")
+        ck(any(x.startswith("Science Assessment | Adv. Biology / Chemistry Final") for x in sci),
+           f"and the science final names both ({[x for x in sci if x.startswith('Science')]})")
         two = pg_two = None
         pg = b.new_page(); pg.goto(BASE + "/sample"); ready(pg)
         two = pg.evaluate("""() => finalCourses('Science Assessment', {classes: {A: {name: 'Physics', num: 'PH300'},

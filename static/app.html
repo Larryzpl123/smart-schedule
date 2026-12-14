@@ -1589,6 +1589,13 @@ function finalCourses(label,T){
   });
   return out;
 }
+/* The conflict / make-up slot is for a student with two different courses in
+   one department (the school's rule: one of the two is sat there), or for
+   someone who missed an exam. Without two such courses it is drawn as an
+   outline, like a department they take nothing in. */
+function needsConflictSlot(T){
+  return FINAL_DEPTS.some(([name])=>finalCourses(name,T).length>=2);
+}
 function finalColor(label,T){
   const dep=FINAL_DEPTS.find(([name])=>String(label||"").toLowerCase().startsWith(name.toLowerCase()));
   if(!dep)return "#ff9ad2";
@@ -1624,7 +1631,8 @@ function daySpecs(d){
            department they take nothing in keeps the school's label. */
         const mine=finalCourses(b.label,T);
         if(mine.length)name=mine.map(c=>c.name).join(" / ")+" Final";
-        else if(finalDept(b.label))ghost=true;      // the make-up slot has no department: stays solid
+        else if(finalDept(b.label))ghost=true;
+        else if(/conflict|make-?\s*up/i.test(b.label))ghost=!needsConflictSlot(T);
       }
       /* hwPeriod stays the school's label ("final: History Assessment"), so
          homework on a final does not depend on how the block is named. */
@@ -2088,7 +2096,7 @@ function listRowsFor(d,scope){
       tag:b.kind==="class"?(b.per||"class"):
           b.kind==="sport"?"athletics":
           b.kind==="public"?"school event":
-          b.kind==="final"?(b.ghost?"final \u00b7 none of your courses":"final"):
+          b.kind==="final"?(b.ghost?(/conflict|make-?\s*up/i.test(b.name)?"make-up \u00b7 only if you need it":"final \u00b7 none of your courses"):"final"):
           b.kind==="event"?"event":(b.per||"")});
   });
   rows.sort((a,b)=>a.sort-b.sort);
