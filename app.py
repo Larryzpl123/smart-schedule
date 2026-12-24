@@ -1324,6 +1324,15 @@ def api_quick_add():
     text = u["schedule_text"] or ""
     existing = _count_lines(text, prefix)
 
+    # The exact same line already there: this is a second click (or a retry)
+    # on a slow connection, not a second event -- one Add made two or three.
+    # Answer as if it was added, and add nothing. Checked before the cap, so a
+    # double click at the limit does not offer to drop the oldest.
+    new_line = f"{prefix} {line}"
+    if any(l.strip() == new_line for l in text.replace("\r\n", "\n").split("\n")):
+        return jsonify({"ok": True, "added": new_line, "already": True,
+                        "count": len(existing), "cap": cap})
+
     if len(existing) >= cap and not data.get("replace_oldest"):
         return jsonify({"full": True, "cap": cap,
                         "oldest": existing[0].strip()[len(prefix):].strip(),

@@ -4342,6 +4342,10 @@ function localApi(path,p){
   if(np) return {status:400, body:{error:np}};
 
   if(path==="/api/quick-add"){
+    // same rule as the server: the exact line already there = a repeated click
+    const dup = `${prefix} ${p.line}`.trim();
+    if(lines.some(l=>l.trim()===dup))
+      return {status:200, body:{ok:true, added:dup, already:true, count:countOf(prefix), cap:cap}};
     const existing = lines.filter(l=>l.trim().startsWith(prefix));
     if(existing.length>=cap && !p.replace_oldest)
       return {status:409, body:{full:true, cap:cap, kind:p.kind,
@@ -4438,7 +4442,18 @@ document.getElementById("qDelete").onclick=async()=>{
   qDlg.close();
   await quickDelete(QCTX.kind,QCTX.src,label);
 };
-document.getElementById("qSave").onclick=async()=>{
+/* One save at a time. On a slow connection Add looked like it had done
+   nothing, so people clicked again -- and got the event two or three times.
+   The button is greyed out until the answer comes back; the server also
+   ignores an exact repeat (api_quick_add), in case two requests still go. */
+let Q_BUSY=false;
+async function oneAtATime(btn,fn){
+  if(Q_BUSY)return;
+  Q_BUSY=true; btn.disabled=true;
+  try{ await fn(); } finally { Q_BUSY=false; btn.disabled=false; }
+}
+document.getElementById("qSave").onclick=()=>oneAtATime(document.getElementById("qSave"),qSaveRun);
+async function qSaveRun(){
   if(QCTX&&QCTX.edit){
     const line=editedLine();
     if(!line){document.getElementById("qMsg").textContent=
@@ -4486,12 +4501,12 @@ document.getElementById("qSave").onclick=async()=>{
   setStatus(`Added. ${body.count}/${body.cap} used.`);
 };
 document.getElementById("fullCancel").onclick=()=>fullDlg.close();
-document.getElementById("fullGo").onclick=async()=>{
+document.getElementById("fullGo").onclick=()=>oneAtATime(document.getElementById("fullGo"),async()=>{
   const {body}=await postQuick(fullDlg.dataset.line,true,fullDlg.dataset.note||"");
   fullDlg.close();
   if(body.ok){await reloadMine();setStatus(`Replaced the oldest. ${body.count}/${body.cap} used.`);}
   else setStatus(body.error||"Couldn't add that.");
-};
+});
 /* Deleting is a button inside the editor now, not a gesture. Anything the
    school owns (classes, Assembly, Lunch) has no src line, so double-clicking
    those still falls through to "add homework" / "add event". */
