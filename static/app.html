@@ -222,7 +222,12 @@ html.ssa-booting *,html.ssa-booting *::before,html.ssa-booting *::after{transiti
     border-bottom:1px solid var(--line);margin-bottom:.2rem}
   /* "\2261" (three bars, "there is text here") rather than a notepad emoji:
      a font without emoji draws that as an empty box. */
-  .block.hasnote .bname::after,.hw.hasnote::after,.pbar.hasnote::after{content:" \2261";font-weight:400;opacity:.75}
+  /* It sits in the right-hand padding, out of the text's way. It used to be
+     part of the name (" \2261" after it): a name that just fitted wrapped its
+     mark to a second line, was clamped, and showed "..." with nothing cut. */
+  .block.hasnote::after,.hw.hasnote::after,.pbar.hasnote::after{content:"\2261";position:absolute;
+    right:1px;bottom:1px;font-size:.5rem;line-height:1.2;font-weight:700;opacity:.75;pointer-events:none}
+  .hw.hasnote,.pbar.hasnote{position:relative}
   .block .bnote{white-space:pre-wrap;overflow-wrap:anywhere;opacity:.85;font-style:italic;margin-top:.15rem;
     display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
   .lrow .lnote{grid-column:3/-1;font-size:.7rem;color:var(--ink-dim);white-space:pre-wrap;
