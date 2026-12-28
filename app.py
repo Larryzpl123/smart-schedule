@@ -1297,6 +1297,22 @@ def _note_problem(data):
     return None
 
 
+def _oldest(item_lines):
+    """Index of the item to offer up when the list is full: the earliest date.
+
+    It used to be the first one written. The editor keeps the text in order
+    with repeating events on top, so "first" would now be a weekly club that
+    is still running. Items with no date go last; equal dates, first written."""
+    def key(i):
+        dates = re.findall(r"\b\d{4}-\d{2}-\d{2}\b", item_lines[i])
+        body = item_lines[i].strip()
+        if body.startswith("@event") and not re.match(r"@event\s+\d{4}-\d{2}-\d{2}", body):
+            dates = []                      # "every 29 from 2026-09-02" repeats
+        return (dates[-1] if dates and body.startswith("@hw") else
+                dates[0] if dates else "9999", i)
+    return min(range(len(item_lines)), key=key)
+
+
 @app.route("/api/quick-add", methods=["POST"])
 @login_required
 def api_quick_add():
@@ -1335,12 +1351,13 @@ def api_quick_add():
 
     if len(existing) >= cap and not data.get("replace_oldest"):
         return jsonify({"full": True, "cap": cap,
-                        "oldest": existing[0].strip()[len(prefix):].strip(),
+                        "oldest": existing[_oldest(existing)].strip()[len(prefix):].strip(),
                         "kind": kind}), 409
 
     lines = text.replace("\r\n", "\n").split("\n")
-    if len(existing) >= cap:                    # confirmed: drop the first one
-        first = next(i for i, l in enumerate(lines) if l.strip().startswith(prefix))
+    if len(existing) >= cap:                    # confirmed: drop the oldest one
+        at = [i for i, l in enumerate(lines) if l.strip().startswith(prefix)]
+        first = at[_oldest([lines[i] for i in at])]
         del lines[first:_item_end(lines, first)]   # and its note with it
 
     new_line = f"{prefix} {line}"
@@ -2100,6 +2117,28 @@ def split_terms(text):
     return head, [(lbl, b) for lbl, b in terms], trailer
 
 
+_PERSONAL = ("@event", "@hw", "@project", "@sport", "@pref")
+
+
+def personal_lines(block):
+    """The student's own lines inside a term block, notes (">") included.
+
+    A block runs to the next @term, so events written after the last term sit
+    inside it. They belong to the student, not to the term: re-importing that
+    term must replace its classes and nothing else."""
+    out, keeping = [], False
+    for line in block:
+        t = line.strip()
+        if t.startswith(">"):
+            if keeping:
+                out.append(line)
+        elif t:
+            keeping = t.startswith(_PERSONAL)
+            if keeping:
+                out.append(line)
+    return [""] + out if out else []
+
+
 def merge_term(existing_text, new_text, label):
     """Put the freshly imported term into the student's existing schedule.
 
@@ -2119,8 +2158,11 @@ def merge_term(existing_text, new_text, label):
 
     out_terms, replaced = [], False
     for lbl, block in old_terms:
-        if lbl == label:
-            out_terms.append(incoming)
+        # Only the FIRST block with this name is the one being replaced (the
+        # one the app shows). Replacing every same-named block used to turn
+        # them all into copies of the import.
+        if lbl == label and not replaced:
+            out_terms.append(incoming + personal_lines(block))
             replaced = True
         else:
             out_terms.append(block)

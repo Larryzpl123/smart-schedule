@@ -250,6 +250,7 @@ try:
 
         # ---------------- server vs local mode: same ops, same text ----------------
         save_text(SEED)
+        start = mine()          # the editor put it in order; local mode starts from the same
         for path, p in OPS:
             r = post(path, p)
             if r["status"] != 200:
@@ -259,7 +260,7 @@ try:
         pg.goto(BASE + "/local/app")
         pg.evaluate("s=>{localStorage.setItem('ssa-local-schedule',s);"
                     "localStorage.setItem('ssa-local-install','off');"
-                    "localStorage.setItem('ssa-local-remind','off');}", SEED)
+                    "localStorage.setItem('ssa-local-remind','off');}", start)
         pg.reload()
         pg.wait_for_selector("#gbody .col", timeout=8000)
         bad = pg.evaluate("""ops => { const out = [];

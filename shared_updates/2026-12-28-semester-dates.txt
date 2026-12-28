@@ -1,0 +1,11 @@
+# 2026-27 semesters: Spring classes start Mon Jan 4, not Jan 19
+# Patch 74, read off Veracross (Jan 4 already lists second-semester classes).
+# Deploy patch 74 BEFORE applying: the older editor renames a saved term whose
+# dates are not in this list.
+<<<<<<< replace
+@semester 2026-2027 | Fall | 08.25-01.15
+@semester 2026-2027 | Spring | 01.19-06.30
+=======
+@semester 2026-2027 | Fall | 08.25-01.03
+@semester 2026-2027 | Spring | 01.04-06.30
+>>>>>>>

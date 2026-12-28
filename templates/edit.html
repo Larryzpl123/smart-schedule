@@ -260,10 +260,10 @@ const LS_KEY = "ssa-local-schedule";     // the same key the schedule page uses
 /* Local mode renders with a blank user, so the server's copy is always "".
    Reading localStorage here is the whole difference between the two modes:
    everything below this line is the same editor. */
-const SAVED = LOCAL
+const SAVED = sortText(LOCAL
   ? (function(){ try{ return localStorage.getItem(LS_KEY) || ""; }
                  catch(e){ return ""; } })()
-  : {{ (user['schedule_text'] or '')|tojson }};
+  : {{ (user['schedule_text'] or '')|tojson }});
 const MAX_BYTES = {{ caps.kb }} * 1024;
 const EXAMPLE = `Jane Doe
 27 - Junior
@@ -271,7 +271,7 @@ const EXAMPLE = `Jane Doe
 @sport Cross Country - Mon,Tue,Wed,Thu,Fri - 15:45-17:15 - 08.25-11.05 - green
 @sport Swimming - Mon,Thu - 15:45-17:15 - 11.16-02.20 - cyan
 
-@term Fall 2026 = 08.25-01.15
+@term Fall 2026 = 08.25-01.03
 A - Physics 2 (Calc.) - PY430 - 1 - Ms. Rivera - MC 210 - green - La - days 2,6
 B - French 2 - FR200 - 1 - Mr. Okafor - C 8 - purple - Ea
 D - Robotics - CS301 - 1 - Ms. Patel - GH 015 - orange - Ea
@@ -280,12 +280,89 @@ D - Robotics - CS301 - 1 - Ms. Patel - GH 015 - orange - Ea
 @pref time_format = 12h`;
 document.getElementById("exampleBox").textContent=EXAMPLE;
 
+/* "Fall 2026" -> {year:"2026-2027",term:"Fall"}; "Spring 2027" is the back
+   half of the same school year. null for a label that names neither. */
+function termOfLabel(label){
+  const m=String(label||"").match(/(Fall|Spring)\s*(\d{4})/i);
+  if(!m)return null;
+  const fall=/fall/i.test(m[1]), y=+m[2]-(fall?0:1);
+  return {year:`${y}-${y+1}`,term:fall?"Fall":"Spring"};
+}
+function thisSchoolYear(){
+  const d=new Date(), y=d.getMonth()>=7?d.getFullYear():d.getFullYear()-1;
+  return `${y}-${y+1}`;
+}
+
+/* Put the lines of a schedule in order: header, sports, projects, terms
+   (oldest first, classes A-H), events (repeating ones first, then by date and
+   time), homework by due date, settings. Events used to be listed in the
+   order they were added, so the text read like a shuffled deck.
+
+   It only ever MOVES lines. A ">" note stays under its item, a "#" comment
+   stays above the line it was written over, and if the result does not hold
+   exactly the same lines as the input, the input is returned untouched. */
+function sortText(text){
+  const src=String(text||"");
+  if(!src.trim())return src;
+  const items=[]; let cur=null, pend=[];
+  for(const raw of src.split(/\r?\n/)){
+    const line=raw.replace(/\s+$/,""), t=line.trim();
+    if(!t)continue;
+    if(t.startsWith("#")){pend.push(line);continue;}
+    if(t.startsWith(">")&&cur){cur.lines.push(...pend,line);pend=[];continue;}
+    cur={t,lines:[...pend,line]};pend=[];items.push(cur);
+  }
+  const head=[],loose=[],sports=[],projects=[],other=[],terms=[],events=[],hw=[],prefs=[];
+  let term=null, bare=0;
+  for(const it of items){
+    const t=it.t;
+    if(t.startsWith("@term")){term={it,classes:[],imm:[]};terms.push(term);}
+    else if(/^[A-H]\s*-/.test(t))(term?term.classes:loose).push(it);
+    else if(t.startsWith("@immersive"))(term?term.imm:loose).push(it);
+    else if(t.startsWith("@sport"))sports.push(it);
+    else if(t.startsWith("@project"))projects.push(it);
+    else if(t.startsWith("@event"))events.push(it);
+    else if(t.startsWith("@hw"))hw.push(it);
+    else if(t.startsWith("@pref"))prefs.push(it);
+    else if(!t.startsWith("@")&&bare<2){bare++;head.push(it);}
+    else other.push(it);
+  }
+  const by=(list,key)=>list.map((x,i)=>[key(x),i,x])
+    .sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:a[1]-b[1]).map(x=>x[2]);
+  const aug=mmdd=>mmdd?(mmdd>="08"?"0":"1")+mmdd:"";          // Aug..Jul order
+  const clock=t=>((t.match(/ - (\d{1,2}:\d{2})-\d{1,2}:\d{2}/)||[])[1]||"").padStart(5,"0");
+  const termKey=x=>{
+    const l=x.it.t.match(/^@term\s+(.*?)\s*=\s*(\d{2}\.\d{2})?/), n=l&&termOfLabel(l[1]);
+    return (n?n.year+(n.term==="Fall"?"a":"b"):"9999")+aug(l&&l[2]);
+  };
+  const eventKey=x=>{
+    const d=x.t.match(/^@event\s+(\d{4}-\d{2}-\d{2})/);
+    return d?"1"+d[1]+clock(x.t):"0";                          // repeating: as written
+  };
+  const hwKey=x=>(x.t.match(/\d{4}-\d{2}-\d{2}/g)||[""]).pop();
+  const blocks=[head,by(loose,x=>x.t[0]),
+    [...by(sports,x=>aug((x.t.match(/ - (\d{2}\.\d{2})-\d{2}\.\d{2}/)||[])[1])),
+     ...by(projects,x=>(x.t.match(/\d{4}-\d{2}-\d{2}/)||[""])[0])],
+    other,
+    ...by(terms,termKey).map(x=>[x.it,...by(x.classes,c=>c.t[0]),...x.imm]),
+    by(events,eventKey),by(hw,hwKey),prefs];
+  const out=blocks.filter(b=>b.length)
+    .map(b=>b.map(x=>x.lines.join("\n")).join("\n"));
+  if(pend.length)out.push(pend.join("\n"));
+  const res=out.join("\n\n")+"\n";
+  const bag=s=>s.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).sort().join("\n");
+  return bag(res)===bag(src)?res:src;
+}
+
 function parse(text){
   const model={name:"",form:"",timefmt:"12h",prefs:[],terms:[],sports:[],projects:[],events:[],hw:[]};
   let cur=null, idx=0, noteTo=null;
   for(const raw of (text||"").split(/\r?\n/)){
-    const line=raw.trim();
+    let line=raw.trim();
     if(!line||line.startsWith("#"))continue;
+    /* " - - " is an empty field whose second space got lost; see
+       classFields() in app.html. */
+    if(/^([A-H]\s*-|@immersive)/.test(line))line=line.replace(/ -(?= - )/g," - ");
     /* ">" lines are the note of the @event / @project / @hw right above.
        They ride along inside that item's string ("line\n> note") so the
        form row gets them; anything else in between ends the item. */
@@ -311,15 +388,30 @@ function parse(text){
   return model;
 }
 
+/* The {label,from,to} a term card stands for: what was saved, unless the
+   year or semester was changed on the card, or the card is new. */
+function cardTerm(card){
+  const year=card.querySelector(".t_year").value, term=card.querySelector(".t_term").value;
+  const k=card._saved;
+  if(k&&k.year===year&&k.term===term)return k;
+  const s=semFind(year,term);
+  if(!s)return null;
+  const yrs=year.split("-");       // Fall is named by the first year, Spring the second
+  return {label:`${term} ${term==="Fall"?yrs[0]:(yrs[1]||yrs[0])}`,from:s.from,to:s.to};
+}
 const termsEl=document.getElementById("terms");
 function addTermCard(t){
   t=t||{label:"",from:"",to:"",classes:{},imm:""};
-  // figure out which year/term this saved term matches (by its date range, else label)
-  let match=semByRange(t.from,t.to);
-  let selYear = match? match.year : (semYears()[0]||"");
-  let selTerm = match? match.term : "Fall";
+  /* Which year/term is this? Its NAME says so. This used to go by the date
+     range alone, and a range that is not in the shared list (the school moved
+     a date, or the student edited one) fell back to the first year listed --
+     so saving in Form mode renamed "Spring 2027" to "Fall 2025". */
+  const match=termOfLabel(t.label)||semByRange(t.from,t.to)
+    ||{year:semYears().includes(thisSchoolYear())?thisSchoolYear():(semYears().pop()||""),term:"Fall"};
+  const selYear=match.year, selTerm=match.term;
+  const years=semYears(); if(selYear&&!years.includes(selYear))years.unshift(selYear);
   const card=document.createElement("div");card.className="termcard";
-  const yearOpts=semYears().map(y=>`<option ${y===selYear?"selected":""}>${y}</option>`).join("");
+  const yearOpts=years.map(y=>`<option ${y===selYear?"selected":""}>${y}</option>`).join("");
   card.innerHTML=`
     <div class="row">
       <div>
@@ -384,7 +476,9 @@ function addTermCard(t){
   });
   // live-update the auto dates label
   const yEl=card.querySelector(".t_year"), tEl=card.querySelector(".t_term"), dEl=card.querySelector(".t_dates");
-  function upd(){const s=semFind(yEl.value,tEl.value);dEl.textContent=s?`${s.from} - ${s.to}`:"(no dates set for this year/term)";}
+  // Untouched, a saved term keeps its own name and dates (see formToText).
+  if(t.label&&t.from)card._saved={label:t.label,from:t.from,to:t.to,year:selYear,term:selTerm};
+  function upd(){const s=cardTerm(card);dEl.textContent=s?`${s.from} - ${s.to}`:"(no dates set for this year/term)";}
   yEl.onchange=upd; tEl.onchange=upd; upd();
   card.querySelector(".rmbtn").onclick=()=>card.remove();
   termsEl.appendChild(card);
@@ -405,14 +499,9 @@ function formToText(){
   });
   if(anySport)out.push("");
   document.querySelectorAll(".termcard").forEach(card=>{
-    const year=card.querySelector(".t_year").value;
-    const term=card.querySelector(".t_term").value;
-    const s=semFind(year,term);
+    const s=cardTerm(card);
     if(!s)return;  // no date range defined, skip
-    // label like "Fall 2025": first year of the range for Fall, second for Spring
-    const yrs=year.split("-");
-    const labelYear = term==="Fall" ? yrs[0] : (yrs[1]||yrs[0]);
-    out.push(`@term ${term} ${labelYear} = ${s.from}-${s.to}`);
+    out.push(`@term ${s.label} = ${s.from}-${s.to}`);
     card.querySelectorAll(".periodrow").forEach(row=>{
       const nm=row.querySelector(".c_name").value.trim();
       if(!nm)return;
@@ -444,7 +533,7 @@ function formToText(){
   if(out[out.length-1]!=="")out.push("");
   PREFS_KEEP.forEach(l=>out.push(l));
   out.push(`@pref time_format = ${tf}`);
-  return out.join("\n");
+  return sortText(out.join("\n"));
 }
 
 /* --- events + homework rows (plain one-line inputs; the format is short
@@ -1290,6 +1379,7 @@ bT.onclick=()=>{ if(mode==="form"){ document.getElementById("rawText").value=for
 
 // ---- load a saved .txt back into this page (nothing is saved until Save) ----
 function loadIntoEditor(text){
+  text = sortText(text);
   document.getElementById("rawText").value = text;
   const m = parse(text);
   document.getElementById("f_name").value = m.name;
@@ -1403,7 +1493,7 @@ function flashLine(msg, cls){
 }
 
 document.getElementById("schedForm").addEventListener("submit",e=>{
-  const text = (mode==="text") ? document.getElementById("rawText").value : formToText();
+  const text = (mode==="text") ? sortText(document.getElementById("rawText").value) : formToText();
   document.getElementById("schedule_text").value=text;
   if(!LOCAL) return;
   e.preventDefault();

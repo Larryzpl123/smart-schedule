@@ -92,8 +92,8 @@
 # @semester YEAR | Fall|Spring | MM.DD-MM.DD
 @semester 2025-2026 | Fall | 08.26-01.16
 @semester 2025-2026 | Spring | 01.20-06.30
-@semester 2026-2027 | Fall | 08.25-01.15
-@semester 2026-2027 | Spring | 01.19-06.30
+@semester 2026-2027 | Fall | 08.25-01.03
+@semester 2026-2027 | Spring | 01.04-06.30
 
 # ---- School-wide / whole-grade events (admin edits these here) ----
 # @public YYYY-MM-DD - Label - HH:MM-HH:MM - grades - color

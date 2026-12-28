@@ -89,8 +89,10 @@ try:
 
         ck(pg.is_visible("#textPane"), "switched to Text mode after loading")
         raw = pg.input_value("#rawText")
-        ck(LF(raw) == LF(UPLOAD),
-           "raw text is EXACTLY the uploaded file (not regenerated from the form)")
+        # tidied into order since patch 74, but the same lines, character for character
+        bag = lambda t: sorted(x for x in LF(t).split("\n") if x)
+        ck(bag(raw) == bag(UPLOAD),
+           "raw text holds EXACTLY the uploaded lines (not regenerated from the form)")
         ck("中文 5" in raw and "王老师" in raw, "unicode preserved through FileReader")
         ck("Loaded 27doej_schedule.txt" in pg.text_content("#importStatus"),
            "status line names the loaded file")

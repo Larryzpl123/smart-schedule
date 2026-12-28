@@ -162,9 +162,10 @@ try:
                "double-clicking Assembly/Club Time does nothing (no class to hang it on)")
 
         # ---------------- the 21st one ----------------
-        bulk = SEED.rstrip("\n") + "\n\n" + "\n".join(
+        # a repeating event sits first in the text; it must never be the one offered
+        bulk = SEED.rstrip("\n") + "\n\n@event monthly Tue#1 - Weekly club - 19:00-19:30 - red\n" + "\n".join(
             f"@event 2026-10-{(d % 28) + 1:02d} - Filler {d} - 10:00-10:30 - gray"
-            for d in range(1, CAP + 1)) + "\n"
+            for d in range(1, CAP)) + "\n"
         pg.goto(BASE + "/edit")
         pg.click("#modeText")
         pg.fill("#rawText", bulk)
@@ -185,8 +186,7 @@ try:
         ck(pg.is_visible("#fullDlg"),
            f"at the cap ({CAP}), adding one more offers to drop the oldest")
         oldest = pg.text_content("#fullOldest")
-        ck("Filler 1 " in oldest or oldest.endswith("Filler 1 - 10:00-10:30 - gray")
-           or "Filler 1" in oldest,
+        ck("Filler 28 " in oldest,
            f"the dialog SHOWS which one would go ({oldest})")
         after_cancel = pg.evaluate("fetch('/api/my-schedule').then(r=>r.text())")
         ck(after_cancel.count("@event") == CAP, "nothing was written before confirming")
@@ -194,10 +194,10 @@ try:
         pg.wait_for_timeout(700)
         saved = pg.evaluate("fetch('/api/my-schedule').then(r=>r.text())")
         ck("One too many" in saved, "confirming adds the new one")
-        ck("Filler 1 -" not in saved, "and drops exactly the oldest one")
+        ck("Filler 28 -" not in saved, "and drops exactly the oldest one")
         ck(saved.count("@event") == CAP,
            f"still {CAP}, not {CAP + 1} ({saved.count('@event')})")
-        ck("Filler 2 -" in saved and f"Filler {CAP} -" in saved,
+        ck(all(f"Filler {n} -" in saved for n in range(1, CAP) if n != 28) and "Weekly club" in saved,
            "the others are untouched")
 
         ck(not errs, f"no page errors: {errs}")

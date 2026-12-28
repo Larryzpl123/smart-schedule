@@ -1068,7 +1068,7 @@ const EMBED={
 @sport Swimming - Mon,Thu - 15:45-17:15 - 11.16-02.20 - cyan
 @sport Track - Tue,Thu - 15:45-17:15 - 03.02-05.20 - orange
 
-@term Fall 2026 = 08.25-01.15
+@term Fall 2026 = 08.25-01.03
 A - AP Calculus BC - MA560 - 1 - Ms. Rivera - R 210 - red
 B - French 2 - FR200 - 1 - Mr. Okafor - C 8 - purple
 C - Ceramics 1 - AR210 - 2 - Ms. Delgado - MC 240 - cyan
@@ -1078,7 +1078,7 @@ F - Organic Chem. - CH410 - 2 - Mr. Halvorsen - MC 205 - green - La
 G - World Lit. - EN3011 - 1 - Ms. Whitfield - R 310 - blue
 H - Organic Chem. - CH410 - 2 - Mr. Halvorsen - MC 205 - green
 
-@term Spring 2027 = 01.19-06.30
+@term Spring 2027 = 01.04-06.30
 A - AP Calculus BC - MA560 - 1 - Ms. Rivera - R 210 - red
 B - French 2 - FR200 - 1 - Mr. Okafor - C 8 - purple
 C - Concert Choir - MU220 - 1 - M. Roland - MC 118 - teal
@@ -1184,7 +1184,7 @@ function parseStudent(txt){
        otherwise sit on everybody's Wednesday afternoon). */
     if(line.startsWith("@finals")){const m=line.match(/^@finals\s+(\d{2}\.\d{2})\s*\|\s*([^|]+?)\s*\|\s*(.*?)\s*-\s*(\d{1,2}:\d{2})-(\d{1,2}:\d{2})\s*(?:\|\s*course:\s*(.+?))?\s*$/i);if(m){s.finals=s.finals||{};(s.finals[m[1]]=s.finals[m[1]]||[]).push({grades:m[2].trim(),label:m[3].trim(),start:m[4],end:m[5],course:(m[6]||"").trim()});}continue;}
     if(line.startsWith("@term")){const m=line.match(/^@term\s+(.*?)\s*=\s*(\d{2}\.\d{2})-(\d{2}\.\d{2})/);if(m){curTerm={label:m[1],from:m[2],to:m[3],classes:{},imm:null,sports:[]};s.terms.push(curTerm);}continue;}
-    if(line.startsWith("@immersive")){const p=line.replace("@immersive","").trim().split(" - ").map(x=>x.trim());const im={name:p[0],num:p[1],teacher:p[2],room:p[3],color:p[4]||"indigo"};if(s.terms.length){ensureTerm().imm=im;}else s.imm=im;continue;}
+    if(line.startsWith("@immersive")){const p=classFields(line.replace("@immersive","").trim());const im={name:p[0],num:p[1],teacher:p[2],room:p[3],color:p[4]||"indigo"};if(s.terms.length){ensureTerm().imm=im;}else s.imm=im;continue;}
     if(line.startsWith("@imm_block")){const p=line.replace("@imm_block","").trim().split(" - ").map(x=>x.trim());const r=(p[1]||"").split("-");if(r.length===2)s.immBlocks.push({label:p[0],start:r[0],end:r[1]});continue;}
     if(line.startsWith("@imm_community")){const m=line.match(/^@imm_community\s+(\w+)\s*=\s*(.*)$/);if(m){s.immComm=s.immComm||{};if(m[1]==="time"){const r=m[2].split("-");s.immComm.time={start:r[0],end:r[1]};}else s.immComm[m[1]]=m[2].trim();}continue;}
     if(line.startsWith("@community")){const m=line.match(/^@community\s+(\w+)\s*=\s*(.*)$/);if(m){s.comm=s.comm||{};if(m[1]==="time"){const r=m[2].split("-");s.comm.time={start:r[0],end:r[1]};}else s.comm[m[1]]=m[2].trim();}continue;}
@@ -1299,7 +1299,7 @@ function parseStudent(txt){
       return{p,start:ea[0],end:ea[1],ea:{start:ea[0],end:ea[1]},la:{start:la[0],end:la[1]}};
     });continue;}
     if(line.startsWith("@pref")){const m=line.match(/^@pref\s+(\w+)\s*=\s*(.*)$/);if(m)s.pref[m[1]]=m[2].trim();continue;}
-    if(/^[A-H]\s*-/.test(line)){const p=line.split(" - ").map(x=>x.trim());const cl={name:p[1],num:p[2],sec:p[3],teacher:p[4],room:p[5],color:p[6]||"gray"};
+    if(/^[A-H]\s*-/.test(line)){const p=classFields(line);const cl={name:p[1],num:p[2],sec:p[3],teacher:p[4],room:p[5],color:p[6]||"gray"};
       /* Anything after the colour is optional and order doesn't matter:
            La | Ea      which lunch track this course is on
            days 2,6     only meets on these rotation days (a lab that borrows
@@ -1316,6 +1316,10 @@ function parseStudent(txt){
   }
   return s;
 }
+
+/* " - - " is an empty field whose second space got lost. Read it as empty
+   instead of letting every field after it slide one place to the left. */
+function classFields(line){return line.replace(/ -(?= - )/g," - ").split(" - ").map(x=>x.trim());}
 
 /* Pick the active term for a given date (MM.DD ranges, may wrap year-end). */
 /* A school year runs August -> July, and is named by the year it starts in:
@@ -1346,11 +1350,14 @@ function termFor(stu,d){
      and whichever was written first would win. Match the label's school year
      first, and only fall back to the date range when no label says a year. */
   const sy=schoolYearStart(d);
-  for(const t of stu.terms){
-    const ty=termYearStart(t.label);
-    if(ty!==null&&ty===sy&&inRange(t)) return t;
-  }
-  for(const t of stu.terms) if(inRange(t)) return t;
+  /* Two terms can both cover a day: Fall saved as 08.25-01.15 and a Spring
+     that starts 01.04. The one that started LATER is the one being taught.
+     (Same start: the first one written, as before.) */
+  const begins=t=>{const f=t.from||"";return f>="08"?f:"1"+f;};  // Aug..Jul order
+  const latest=list=>list.reduce((a,b)=>a&&begins(a)>=begins(b)?a:b,null);
+  const hit=latest(stu.terms.filter(t=>termYearStart(t.label)===sy&&inRange(t)))
+          ||latest(stu.terms.filter(inRange));
+  if(hit) return hit;
   return stu.terms[stu.terms.length-1];
 }
 
@@ -4346,6 +4353,16 @@ function localApi(path,p){
   const np = (path==="/api/quick-add"||path==="/api/quick-edit") ? noteProblem(p) : null;
   if(np) return {status:400, body:{error:np}};
 
+  /* Earliest date, not first written: repeating events sit on top of the
+     list and are still running. Same rule as _oldest() on the server. */
+  const oldestOf=ls=>{
+    const key=l=>{
+      const b=l.trim(), ds=b.match(/\b\d{4}-\d{2}-\d{2}\b/g);
+      if(!ds||(b.startsWith("@event")&&!/^@event\s+\d{4}-\d{2}-\d{2}/.test(b)))return "9999";
+      return b.startsWith("@hw")?ds[ds.length-1]:ds[0];
+    };
+    return ls.reduce((best,l,i)=>key(l)<key(ls[best])?i:best,0);
+  };
   if(path==="/api/quick-add"){
     // same rule as the server: the exact line already there = a repeated click
     const dup = `${prefix} ${p.line}`.trim();
@@ -4354,9 +4371,10 @@ function localApi(path,p){
     const existing = lines.filter(l=>l.trim().startsWith(prefix));
     if(existing.length>=cap && !p.replace_oldest)
       return {status:409, body:{full:true, cap:cap, kind:p.kind,
-        oldest: existing[0].trim().slice(prefix.length).trim()}};
+        oldest: existing[oldestOf(existing)].trim().slice(prefix.length).trim()}};
     if(existing.length>=cap){
-      const first=lines.findIndex(l=>l.trim().startsWith(prefix));
+      const at=lines.map((l,i)=>i).filter(i=>lines[i].trim().startsWith(prefix));
+      const first=at[oldestOf(at.map(i=>lines[i]))];
       lines.splice(first,itemEnd(lines,first)-first);       // and its note
     }
     const line = `${prefix} ${p.line}`;
